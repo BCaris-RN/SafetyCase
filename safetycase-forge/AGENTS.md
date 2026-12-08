@@ -29,8 +29,24 @@ A Forge app for Jira Cloud: clinical safety screening of user stories, a DCB0129
 ## Who does what
 
 - **Kiro** writes production code from `tasks.md`, one task per branch.
-- **Codex** reviews PR diffs and writes unit tests from `requirements.md`, not from the implementation. Codex does not edit `src/` unless a task assigns it.
+- **Codex** reviews PR diffs and writes unit tests from `requirements.md`, not from the implementation. Codex does not edit `src/` unless a task assigns it, and never pushes to a branch it didn't create.
 - **The founder** writes the hazard library and screening questions, and approves every merge.
+- One agent owns a branch at a time.
+
+## Code Review Rules
+
+Treat as P0:
+- Any outbound network call, remote, `permissions.external`, or telemetry, analytics or error-reporting SDK.
+- Patient-like data anywhere in code, tests or fixtures.
+- A storage write that doesn't go through `src/guards/`, or approval logic checked only in the UI.
+- A Rovo action that can approve, accept, reject, sign or delete.
+- Use of the Forge LLMs API.
+
+Treat as P1:
+- A changed requirement with no matching test, or a test or check that was weakened, skipped or deleted.
+- Unvalidated input from the UI or from an agent action.
+- Jira content read as the app where it should be read as the user.
+- Risk-matrix values that differ from Requirement 2.
 
 ## When unsure
 
