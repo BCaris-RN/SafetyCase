@@ -1,0 +1,22 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "verify-on-stop",
+      "description": "Run lint, typecheck, tests and forge lint when the agent finishes; failures go back to the agent",
+      "trigger": "Stop",
+      "action": { "type": "command", "command": "npm run verify" },
+      "timeout": 300,
+      "enabled": true
+    },
+    {
+      "name": "block-risky-shell",
+      "description": "Second line behind permissions: refuse force-push, push to main, gh admin calls, PR merges, downloads and production deploys",
+      "trigger": "PreToolUse",
+      "matcher": "shell",
+      "action": { "type": "command", "command": "node scripts/kiro-guard.mjs" },
+      "timeout": 10,
+      "enabled": true
+    }
+  ]
+}

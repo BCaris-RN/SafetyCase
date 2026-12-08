@@ -1,0 +1,10 @@
+# Keep secrets and real data out of the agent's context (gitignore syntax)
+.env*
+!.env.example
+credentials.json
+*.pem
+*.key
+*.p12
+customer-data/
+# Forge CLI local state
+.forge/

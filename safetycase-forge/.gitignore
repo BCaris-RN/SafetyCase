@@ -1,0 +1,12 @@
+node_modules/
+coverage/
+dist/
+.env*
+!.env.example
+*.pem
+*.key
+*.p12
+customer-data/
+*.log
+.DS_Store
+Thumbs.db
