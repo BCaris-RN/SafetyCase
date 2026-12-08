@@ -1,64 +1,48 @@
-# BOOTSTRAP — tonight, capped at 2 hours
+# BOOTSTRAP — from this repo to a running app on your dev site
 
-W0 in the plan is budgeted at 2 hours. Anything not done by the cap moves to the "Later" list in `docs/SDLC.md`, not into Tuesday's build time. Commands below work in PowerShell.
+The app code is in place (Dec 8 build sprint). What's left is the part only you can do: accounts, the deploy, and the clinical content. Commands work in PowerShell from `G:\codegeist\safetycase-forge`.
 
-## 0. Gate G0 (15 min, before any code)
+## 0. Gate G0 (before you deploy anything)
 
 Read your employment agreement's IP, invention-assignment and outside-work clauses. If anything claims healthcare software you build on your own time, stop and get written permission first.
 
-## 1. Create the Forge app next to this folder (15 min)
+## 1. Install and check (10 min)
 
 ```powershell
 npm install -g @forge/cli
+cd G:\codegeist\safetycase-forge
+node scripts/bootstrap.mjs   # checks tools, runs npm ci, self-tests the Kiro guard
+npm run ci                   # lint, typecheck, 97 tests, offline manifest check
+```
+
+## 2. Register and deploy to your developer site (15 min)
+
+```powershell
 forge login
-cd G:\Codegeist
-forge create            # Jira > UI Kit template; name it safetycase-template
+forge register               # writes your app ID into manifest.yml (replaces the 000… placeholder)
+npm run verify               # now includes forge lint
+forge deploy -e development
+forge install -e development # pick Jira and your developer site
+forge eligibility -e development   # must say eligible for Runs on Atlassian
 ```
 
-## 2. Merge the template into this scaffold (10 min)
+Custom entities and their indexes can't be removed or changed after the first deploy. `manifest.yml` was reviewed for this, but read the `app.storage` block once before you run `forge deploy`.
 
-Copy these from `G:\Codegeist\safetycase-template\` into `G:\Codegeist\safetycase-forge\`:
+Then work through section 9 of `.kiro/specs/safetycase-mvp/tasks.md` on the site.
 
-- `manifest.yml` (it holds your registered app ID)
-- `package.json` and `package-lock.json`
-- the template's `src\` files, into `src\frontend\` and `src\resolvers\` (Kiro will reorganize them in the first task)
+## 3. GitHub CI (5 min)
 
-Keep the scaffold's `tsconfig.json` and `eslint.config.mjs`. Delete any `.eslintrc*` that came with the template. Then delete the `safetycase-template` folder.
+The repo root is `G:\codegeist`, so the workflow has to run inside `safetycase-forge`. Copy `ci.yml` from the hand-off zip to `G:\codegeist\.github\workflows\ci.yml`. It runs `npm run ci`, which needs no Forge login.
 
-```powershell
-cd G:\Codegeist\safetycase-forge
-npm install
-node scripts/bootstrap.mjs     # installs dev tools, adds npm scripts, self-tests the guard
-npm run verify
-```
+## 4. Clinical content (yours, not an agent's)
 
-## 3. GitHub (30 min)
+- Rewrite the 28 draft entries in `src/data/hazard-library.json`, then change its `status` line.
+- Rewrite the 7 screening questions in `src/domain/screening.ts`.
+- Copy the standard's consequence, likelihood and acceptability wording (tasks 5.4 and 5.5).
+- Run the 20-story agent evaluation and put the real result in `README.md` (task 4.3).
 
-```powershell
-git init -b main
-git add .
-git commit -m "chore: SafetyCase scaffold"
-gh repo create safetycase-forge --private --source . --push
-node scripts/github-setup.mjs <your-login>/safetycase-forge
-```
+## Later
 
-- On GitHub Free, rulesets aren't enforced on private repos. Keep the repo private anyway, because the hazard library is your IP. Until you upgrade to GitHub Pro, protection comes from CI, Kiro permissions and the guard hook.
-- Replace `YOUR_GITHUB_LOGIN` in `.github/CODEOWNERS`.
-- Don't use `--require-reviews` until the agent has its own GitHub identity (`docs/SDLC.md`). GitHub won't let you approve your own PR.
-
-## 4. Kiro (30 min)
-
-1. Open `G:\Codegeist\safetycase-forge` in Kiro and trust the workspace. Use Supervised mode and the Auto model.
-2. Set permissions from `docs/KIRO_SETUP.md`.
-3. Run proof tests K1, K4, K6 and K7 from `docs/PROOF_TESTS.md`. If K4 doesn't block, the hook isn't loading: fix that before any build work.
-
-## 5. Start the spec (15 min)
-
-1. In Kiro, create a new spec named `safetycase-mvp` (requirements-first).
-2. Replace the generated `requirements.md` with the one already in `.kiro/specs/safetycase-mvp/`.
-3. Ask Kiro to generate `design.md`, then `tasks.md`. Review both. **Don't start any task until you approve them.**
-
-## Later (after Gate 1 on Dec 10, only if time allows)
-
-- Agent GitHub identity and required code-owner reviews (`docs/SDLC.md`)
-- The remaining proof tests (K2, K3, K5, K8–K10, G1–G6)
+- Staging deploy from a tagged commit for the judges' link, then `licensing.enabled: true` before the Marketplace submission.
+- Agent GitHub identity and required code-owner reviews (`docs/SDLC.md`).
+- The remaining proof tests (K2, K3, K5, K8–K10, G1–G6) in `docs/PROOF_TESTS.md`.

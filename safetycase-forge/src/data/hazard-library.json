@@ -1,0 +1,285 @@
+{
+  "status": "DRAFT — written by Claude as a starting point; every entry must be reviewed and rewritten by the founder (a registered nurse) before release. Not clinical advice.",
+  "entries": [
+    {
+      "id": "LIB-PID-01",
+      "category": "patient-identification",
+      "title": "Wrong patient record displayed",
+      "typicalCauses": ["Search returns a near-match on name or date of birth", "Previous patient's context kept after switching patients", "Stale cache after a patient merge"],
+      "typicalEffects": ["Clinician reads or acts on another patient's information"],
+      "potentialHarm": "Wrong treatment, missed treatment or a medication given to the wrong patient",
+      "suggestedControls": ["Show at least two identifiers on every clinical screen", "Clear patient context on switch", "Test with similar-name fixtures"],
+      "keywords": ["search", "patient", "banner", "context", "switch", "lookup", "match", "identifier", "demographics"]
+    },
+    {
+      "id": "LIB-PID-02",
+      "category": "patient-identification",
+      "title": "Result or document filed to the wrong patient",
+      "typicalCauses": ["Matching rule accepts partial identifiers", "Manual attach flow defaults to the last patient used"],
+      "typicalEffects": ["Information missing from the right record and present in the wrong one"],
+      "potentialHarm": "Decisions made on incomplete or wrong information for two patients",
+      "suggestedControls": ["Require a confirmed match before filing", "Queue unmatched items for review instead of guessing"],
+      "keywords": ["file", "attach", "upload", "match", "inbound", "document", "assign"]
+    },
+    {
+      "id": "LIB-PID-03",
+      "category": "patient-identification",
+      "title": "Duplicate patient records split the history",
+      "typicalCauses": ["Registration creates a new record when a match exists", "Merge job fails part way"],
+      "typicalEffects": ["Part of the history is invisible from either record"],
+      "potentialHarm": "Allergy, result or medication history missed",
+      "suggestedControls": ["Duplicate check at registration", "Merge jobs that are atomic and reconciled"],
+      "keywords": ["duplicate", "merge", "registration", "record", "history", "split"]
+    },
+    {
+      "id": "LIB-PID-04",
+      "category": "patient-identification",
+      "title": "Patient banner hidden or truncated",
+      "typicalCauses": ["Responsive layout drops identifiers on small screens", "Long names cut off without indication"],
+      "typicalEffects": ["Clinician cannot confirm whose record is open"],
+      "potentialHarm": "Actions taken on the wrong patient",
+      "suggestedControls": ["Banner stays visible at every breakpoint", "Truncation shown and full value available"],
+      "keywords": ["banner", "mobile", "layout", "responsive", "truncate", "header"]
+    },
+    {
+      "id": "LIB-DSP-01",
+      "category": "clinical-data-display",
+      "title": "Out-of-date result shown as current",
+      "typicalCauses": ["Cached value shown after a newer result arrives", "Result time not displayed next to the value"],
+      "typicalEffects": ["Clinician acts on a stale value"],
+      "potentialHarm": "Delayed or inappropriate treatment",
+      "suggestedControls": ["Show result date and time with every value", "Invalidate caches on new results", "Mark values older than a set age"],
+      "keywords": ["result", "latest", "cache", "banner", "value", "time", "stale", "refresh", "lab"]
+    },
+    {
+      "id": "LIB-DSP-02",
+      "category": "clinical-data-display",
+      "title": "Units or reference range missing or wrong",
+      "typicalCauses": ["Unit dropped in a new view", "Reference range from another lab or age group"],
+      "typicalEffects": ["Value misread as normal or abnormal"],
+      "potentialHarm": "Missed abnormality or unnecessary treatment",
+      "suggestedControls": ["Display units and range with the value", "Test conversions with boundary values"],
+      "keywords": ["unit", "units", "range", "reference", "mmol", "abnormal", "flag", "conversion"]
+    },
+    {
+      "id": "LIB-DSP-03",
+      "category": "clinical-data-display",
+      "title": "Allergy or alert information not shown",
+      "typicalCauses": ["New screen omits the allergy component", "Allergy feed fails silently"],
+      "typicalEffects": ["Prescriber unaware of a known allergy"],
+      "potentialHarm": "Allergic reaction to a prescribed medication",
+      "suggestedControls": ["Allergy status on every prescribing and summary view", "Show 'not available' instead of blank on failure"],
+      "keywords": ["allergy", "allergies", "alert", "summary", "sensitivity", "intolerance"]
+    },
+    {
+      "id": "LIB-DSP-04",
+      "category": "clinical-data-display",
+      "title": "List sorted or filtered so key items are hidden",
+      "typicalCauses": ["Default sort changed", "Filter persists between patients or sessions", "Pagination hides recent entries"],
+      "typicalEffects": ["Important entries out of view"],
+      "potentialHarm": "Missed result, note or medication change",
+      "suggestedControls": ["Show active filters clearly", "Reset filters on patient change", "Test default ordering"],
+      "keywords": ["sort", "order", "filter", "list", "group", "pagination", "view"]
+    },
+    {
+      "id": "LIB-DSP-05",
+      "category": "clinical-data-display",
+      "title": "Free-text note truncated or formatting lost",
+      "typicalCauses": ["Field length limit", "Rich text stripped in a new renderer"],
+      "typicalEffects": ["Part of a clinical note is not seen"],
+      "potentialHarm": "Missed instruction or finding",
+      "suggestedControls": ["Indicate truncation and link to full text", "Round-trip tests for long notes"],
+      "keywords": ["note", "notes", "text", "truncate", "format", "comment", "narrative"]
+    },
+    {
+      "id": "LIB-MED-01",
+      "category": "orders-medication",
+      "title": "Wrong dose, unit or frequency recorded",
+      "typicalCauses": ["Unit picker defaults to the wrong unit", "Decimal separator or trailing zero misread"],
+      "typicalEffects": ["Order recorded differently from what was intended"],
+      "potentialHarm": "Overdose or underdose",
+      "suggestedControls": ["No default unit for high-risk medicines", "Dose range checks", "Display without trailing zeros"],
+      "keywords": ["dose", "dosing", "unit", "frequency", "prescribe", "prescription", "medication", "order"]
+    },
+    {
+      "id": "LIB-MED-02",
+      "category": "orders-medication",
+      "title": "Order sent but never received or actioned",
+      "typicalCauses": ["Interface queue failure", "Order status not shown to the requester"],
+      "typicalEffects": ["Test or treatment not carried out"],
+      "potentialHarm": "Delayed diagnosis or treatment",
+      "suggestedControls": ["Acknowledgement and status tracking for every order", "Alert on unacknowledged orders"],
+      "keywords": ["order", "request", "test", "send", "status", "acknowledge", "requesting"]
+    },
+    {
+      "id": "LIB-MED-03",
+      "category": "orders-medication",
+      "title": "Medication list incomplete after a change",
+      "typicalCauses": ["Discontinued items still shown, or active items hidden", "Reconciliation step skipped"],
+      "typicalEffects": ["Prescriber works from an inaccurate list"],
+      "potentialHarm": "Duplicate therapy, omission or interaction",
+      "suggestedControls": ["Clear active and stopped states", "Reconciliation prompts at transfer of care"],
+      "keywords": ["medication", "medicines", "list", "reconcile", "reconciliation", "stopped", "active", "discharge"]
+    },
+    {
+      "id": "LIB-MED-04",
+      "category": "orders-medication",
+      "title": "Administration recorded against the wrong time or dose",
+      "typicalCauses": ["Clock or time zone handling", "Bulk documentation shortcut"],
+      "typicalEffects": ["Record shows a dose given or not given in error"],
+      "potentialHarm": "Missed or repeated dose",
+      "suggestedControls": ["Use server time with a visible time zone", "Confirm each administration"],
+      "keywords": ["administration", "given", "chart", "time", "timezone", "record", "dose"]
+    },
+    {
+      "id": "LIB-ALT-01",
+      "category": "alerts-notifications",
+      "title": "Critical result notification not delivered",
+      "typicalCauses": ["Notification queue failure", "Routing to an inactive or wrong recipient", "Retry not implemented"],
+      "typicalEffects": ["Responsible clinician unaware of a critical result"],
+      "potentialHarm": "Missed deterioration or delayed treatment",
+      "suggestedControls": ["Delivery receipts with escalation", "Monitor queue failures", "Fallback recipient"],
+      "keywords": ["notification", "notify", "alert", "critical result", "critical", "escalate", "page", "message"]
+    },
+    {
+      "id": "LIB-ALT-02",
+      "category": "alerts-notifications",
+      "title": "Alert fatigue causes important alerts to be overridden",
+      "typicalCauses": ["Too many low-value alerts", "New rule fires for common situations"],
+      "typicalEffects": ["Clinicians dismiss alerts without reading"],
+      "potentialHarm": "Important warning ignored",
+      "suggestedControls": ["Measure override rates", "Tier alerts by severity", "Review new rules before release"],
+      "keywords": ["alert", "alerts", "warning", "override", "dismiss", "fatigue", "popup"]
+    },
+    {
+      "id": "LIB-ALT-03",
+      "category": "alerts-notifications",
+      "title": "Task or worklist item lost or duplicated",
+      "typicalCauses": ["Reassignment drops the item", "Concurrent edits create duplicates"],
+      "typicalEffects": ["Work not done, or done twice"],
+      "potentialHarm": "Missed or duplicated care",
+      "suggestedControls": ["Audited reassignment", "Idempotent task creation"],
+      "keywords": ["task", "worklist", "queue", "assign", "reassign", "handover", "inbox"]
+    },
+    {
+      "id": "LIB-ALT-04",
+      "category": "alerts-notifications",
+      "title": "Notification shows too little to act on",
+      "typicalCauses": ["Lock-screen text strips the key value", "Link opens the wrong record"],
+      "typicalEffects": ["Recipient delays action or opens the wrong item"],
+      "potentialHarm": "Delayed treatment",
+      "suggestedControls": ["Deep link to the exact item", "Test notification content on each device"],
+      "keywords": ["push", "notification", "link", "mobile", "message", "preview"]
+    },
+    {
+      "id": "LIB-CDS-01",
+      "category": "decision-support",
+      "title": "Calculation uses wrong inputs or units",
+      "typicalCauses": ["Unit mismatch between source and formula", "Missing input defaulted to zero", "Formula version changed"],
+      "typicalEffects": ["Incorrect score or calculated value shown"],
+      "potentialHarm": "Wrong dose or missed escalation",
+      "suggestedControls": ["Validate units and ranges before calculating", "Refuse to calculate with missing inputs", "Test against published examples"],
+      "keywords": ["calculate", "calculation", "score", "formula", "egfr", "bmi", "weight", "compute", "units"]
+    },
+    {
+      "id": "LIB-CDS-02",
+      "category": "decision-support",
+      "title": "Rule or recommendation fires on the wrong population",
+      "typicalCauses": ["Age or condition criteria wrong", "Rule not updated with guidance"],
+      "typicalEffects": ["Inappropriate recommendation, or none when needed"],
+      "potentialHarm": "Inappropriate or missed treatment",
+      "suggestedControls": ["Clinical review of rule logic", "Test with edge-case fixtures"],
+      "keywords": ["rule", "recommendation", "guideline", "pathway", "criteria", "eligible"]
+    },
+    {
+      "id": "LIB-CDS-03",
+      "category": "decision-support",
+      "title": "AI-generated suggestion presented as fact",
+      "typicalCauses": ["Output shown without uncertainty or source", "No human review step"],
+      "typicalEffects": ["Clinician over-relies on an incorrect suggestion"],
+      "potentialHarm": "Wrong diagnosis or treatment",
+      "suggestedControls": ["Label AI output and show sources", "Require human confirmation", "Monitor accuracy after release"],
+      "keywords": ["ai", "model", "llm", "suggestion", "summarise", "summary", "predict", "generated"]
+    },
+    {
+      "id": "LIB-CDS-04",
+      "category": "decision-support",
+      "title": "Early-warning score not updated after new observations",
+      "typicalCauses": ["Recalculation triggered only on some inputs", "Observation saved after score computed"],
+      "typicalEffects": ["Score understates the patient's condition"],
+      "potentialHarm": "Missed deterioration",
+      "suggestedControls": ["Recalculate on every input change", "Show the time of the last calculation"],
+      "keywords": ["news", "early warning", "observations", "vitals", "score", "deterioration"]
+    },
+    {
+      "id": "LIB-AVL-01",
+      "category": "availability-downtime",
+      "title": "Clinical function unavailable during deployment or outage",
+      "typicalCauses": ["Deployment without zero-downtime plan", "Dependency outage"],
+      "typicalEffects": ["Clinicians cannot see or record information"],
+      "potentialHarm": "Delayed care, or decisions made without information",
+      "suggestedControls": ["Planned downtime procedures", "Read-only fallback", "Deploy outside peak clinical hours"],
+      "keywords": ["outage", "downtime", "deploy", "deployment", "release", "unavailable", "maintenance"]
+    },
+    {
+      "id": "LIB-AVL-02",
+      "category": "availability-downtime",
+      "title": "Slow response leads to workarounds",
+      "typicalCauses": ["Unindexed query on a large table", "Heavy page load on a ward device"],
+      "typicalEffects": ["Users record on paper or skip steps"],
+      "potentialHarm": "Incomplete record and missed information",
+      "suggestedControls": ["Performance budgets on clinical pages", "Load test with realistic volumes"],
+      "keywords": ["slow", "performance", "load", "timeout", "latency", "speed"]
+    },
+    {
+      "id": "LIB-AVL-03",
+      "category": "availability-downtime",
+      "title": "Offline or cached data out of sync",
+      "typicalCauses": ["Offline edits overwrite newer server data", "Sync conflict resolved silently"],
+      "typicalEffects": ["Clinicians see different versions of the record"],
+      "potentialHarm": "Decisions based on inconsistent information",
+      "suggestedControls": ["Show offline state and last sync time", "Explicit conflict handling"],
+      "keywords": ["offline", "sync", "cache", "conflict", "mobile", "connectivity"]
+    },
+    {
+      "id": "LIB-INT-01",
+      "category": "integration-migration",
+      "title": "Data lost or changed during migration",
+      "typicalCauses": ["Field mapping drops or truncates values", "Code sets mapped incorrectly"],
+      "typicalEffects": ["Migrated record differs from the source"],
+      "potentialHarm": "Missing history, allergies or results",
+      "suggestedControls": ["Reconcile counts and samples after migration", "Clinical sign-off of mappings"],
+      "keywords": ["migration", "migrate", "mapping", "import", "transform", "legacy", "convert"]
+    },
+    {
+      "id": "LIB-INT-02",
+      "category": "integration-migration",
+      "title": "Interface message rejected or delayed without notice",
+      "typicalCauses": ["Schema change by the sending system", "Error queue not monitored"],
+      "typicalEffects": ["Information never arrives"],
+      "potentialHarm": "Missing results or orders",
+      "suggestedControls": ["Monitor and alert on error queues", "Contract tests with partner systems"],
+      "keywords": ["interface", "hl7", "fhir", "message", "feed", "integration", "api", "queue"]
+    },
+    {
+      "id": "LIB-INT-03",
+      "category": "integration-migration",
+      "title": "Deduplication merges records that should stay separate",
+      "typicalCauses": ["Matching keys too loose", "Same test on the same day treated as one"],
+      "typicalEffects": ["Distinct results or events collapsed into one"],
+      "potentialHarm": "Missed result or wrong trend",
+      "suggestedControls": ["Conservative matching with review", "Keep originals recoverable"],
+      "keywords": ["deduplicate", "dedupe", "duplicate", "merge", "match", "collapse"]
+    },
+    {
+      "id": "LIB-INT-04",
+      "category": "integration-migration",
+      "title": "Codes or terminology mapped to the wrong concept",
+      "typicalCauses": ["Out-of-date terminology release", "Local codes mapped by hand"],
+      "typicalEffects": ["Item recorded or displayed as something else"],
+      "potentialHarm": "Wrong problem, allergy or test interpreted",
+      "suggestedControls": ["Versioned terminology updates", "Clinical review of local mappings"],
+      "keywords": ["code", "codes", "terminology", "snomed", "loinc", "mapping", "vocabulary"]
+    }
+  ]
+}

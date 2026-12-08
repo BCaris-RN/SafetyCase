@@ -6,6 +6,8 @@ SafetyCase is a Forge app for Jira Cloud. It screens user stories for clinical h
 
 This design covers the P0 requirements (1–15) in detail. P1 requirements (12.3, 13 toggles, 16, 17, 18) are noted where they affect structure, and are otherwise deferred.
 
+**Status (Dec 8 build sprint):** this document now describes the code as built. Six review fixes are folded in and marked **[fix N]**: no automatic re-rating (1), rejection is Closed with `closedReason: "rejected"` (2), Contributors edit Draft hazards only (3), entity and audit event in one transaction with a named requirement per operation (4), atomic HAZ numbering (5), dev and staging treated as licensed (6). Progress lives in `tasks.md`.
+
 ### Design principles
 
 These come from `brief/PROJECT_BRIEF.md` and `.kiro/steering/tech.md`, and they drive every decision below.
@@ -22,26 +24,29 @@ These come from `brief/PROJECT_BRIEF.md` and `.kiro/steering/tech.md`, and they 
 ### Layers
 
 ```
-frontend (UI Kit)  ──invoke──▶  resolvers  ──▶  guards  ──▶  storage  ──▶  Forge KVS (custom entities)
-                                   │                │
-Rovo agent ──▶ actions ────────────┘                └──▶ audit writer (append-only)
-                                   │
-                                   └──▶ domain (pure)         Jira REST via asUser()
+frontend (UI Kit) ──invoke──▶ resolvers ─┐
+                                         ├──▶ services ──▶ guards (authorize, guardedWrite) ──▶ storage (Db port) ──▶ Forge KVS
+Rovo agent ──▶ actions ──────────────────┘        │                                                    one transaction:
+                                                  ├──▶ domain (pure)                                    entity + audit event
+                                                  └──▶ integrations/jira (asUser) ──▶ Jira REST
 ```
 
 | Layer | Path | Responsibility | May import |
 | --- | --- | --- | --- |
 | Domain | `src/domain/` | Pure logic: risk matrix, hazard state machine, library matcher, PHI detector, DCB0129 types | Nothing from `@forge/*` |
-| Guards | `src/guards/` | Role checks (CSO, admin), audit-event writer, PHI warning wrapper | domain, storage |
-| Storage | `src/storage/` | Repositories: hazard, screening, safetyCase, audit, settings | `@forge/kvs`, domain types |
-| Resolvers | `src/resolvers/` | UI Kit backend: issue panel, Hazard Log page, settings page | guards, storage, domain |
-| Actions | `src/actions/` | The four Rovo actions, Draft-only | guards, storage, domain |
+| Guards | `src/guards/` | Actor loading, role checks (`authorize`), `guardedWrite` (licence, role, diff, audit, one transaction), typed errors | domain, storage port |
+| Storage | `src/storage/` | `Db` port (`db.ts`) and its Forge KVS implementation (`kvsDb.ts`) | `@forge/kvs`, domain types |
+| Services | `src/services/` | Use cases: hazards, screenings, settings, safety cases, onboarding, input validation | domain, guards, storage port, Jira port |
+| Integrations | `src/integrations/` | Jira REST adapter (always `asUser()`), Forge wiring (`forgeDeps.ts`) | `@forge/api`, storage |
+| Resolvers | `src/resolvers/` | One resolver for all UI Kit modules. Project and work item come from the Forge context, never the payload | services, guards |
+| Actions | `src/actions/` | The four Rovo actions, Draft-only. The user comes from the platform context argument | services, guards |
 | Frontend | `src/frontend/` | UI Kit screens | `@forge/react`, `@forge/bridge` |
 | Data | `src/data/` | `hazard-library.json`, read-only | none |
 
 ### Rules that hold across layers
 
-- Every write goes resolver or action → guard → storage. Storage is never called directly from a resolver or action (Req 15.4).
+- Every write goes resolver or action → service → `guardedWrite` → storage. Nothing else calls `Db.commit`, except the denied-attempt audit write inside `authorize` (Req 15.4).
+- Services take a `Deps` object (`db`, `jira`, `now`, `newId`, `licence`, `library`), so tests run against in-memory fakes with no Forge mocks.
 - Jira content is read with `asUser()`. App storage is written only after a guard passes (Req 15.4).
 - Every write appends an audit event (Req 8.1). The guard layer owns this, so a write path cannot skip it.
 - Each invocation finishes within 25 seconds (Req 15.5).
@@ -52,11 +57,13 @@ Rovo agent ──▶ actions ────────────┘            
 | --- | --- | --- |
 | `jira:projectPage` "Hazard Log" | List, filters, heat grids, onboarding, safety case generation | 3, 10, 11 |
 | `jira:issuePanel` "Clinical safety screen" | Screening flow, hazard creation from library | 4 |
-| `jira:projectSettingsPage` | CSO IDs, in-scope work types | 13 |
+| `jira:projectSettingsPage` "SafetyCase" | CSO IDs, in-scope work types, PHI warnings, custom matrix (CSO) | 13, 2.5 |
 | `rovo:agent` `clinical-safety-screener` | Agent definition and instructions | 9 |
 | `action` ×4 | `get-story-context`, `search-hazard-library`, `list-project-hazards`, `propose-draft-hazard` | 9 |
 
-The manifest declares no `permissions.external`, no remotes and no `rovo:agentConnector`. Licensing is set via `licensing.enabled: true` before Marketplace submission (Req 14.1).
+The manifest declares no `permissions.external`, no remotes and no `rovo:agentConnector`. Scopes: `read:jira-work`, `write:jira-work`, `read:jira-user`, `storage:app`. Runtime `nodejs24.x` on arm64. `licensing.enabled` stays `false` until the Marketplace submission, when it becomes `true` (Req 14.1). `tests/manifest.test.ts` pins all of this.
+
+Platform limits found while building: an action takes at most 10 inputs, and a function key is at most 23 characters. `npm run manifest:check` runs Forge's own schema validator offline, so CI doesn't need `forge login`.
 
 ## Components and Interfaces
 
@@ -97,18 +104,24 @@ Test obligations: `tests/domain/riskMatrix.test.ts` covers all 25 default cells 
 
 ### Hazard state machine (`src/domain/hazardStateMachine.ts`) — Req 1, 6, 7
 
-Pure function `canTransition(from, to, context)` returns `{ ok: true }` or `{ ok: false, reason }`.
+Three pure checks, each returning `{ ok: true }` or `{ ok: false, reason }`:
+
+- `checkTransition(hazard, to, role)`
+- `checkFieldEdit(hazard, role)` **[fix 3]**: Contributors edit Draft hazards only. Any field change on Open, Controlled or Accepted is CSO-only. Closed is final.
+- `checkAddControl(hazard)`: controls can be added to Draft, Open and Controlled hazards by any user with project access (Req 6.1).
 
 | From → To | Allowed when | Role |
 | --- | --- | --- |
 | (new) → Draft | Always; source is `manual`, `library` or `agent` | Contributor |
-| Draft → Open | Required fields present | CSO |
-| Draft → rejected | n/a | CSO |
+| Draft → Open | Title, cause, effect, harm present and initial risk set | CSO |
+| Draft → Closed (`closedReason: "rejected"`) **[fix 2]** | Always | CSO |
 | Open → Controlled | At least one control, residual consequence and likelihood set (Req 6.3) | Contributor or CSO |
-| Controlled → Accepted | n/a | CSO |
-| Any → Closed | n/a | CSO |
+| Controlled → Accepted | Always | CSO |
+| Accepted → Controlled (reopen) | At least one control and residual set | CSO |
+| Open, Controlled, Accepted → Closed (`resolved` or `not-applicable`) | Always | CSO |
+| Anything → Draft | Never | — |
 
-The state machine decides whether a transition is valid. The guard decides who may attempt it. Both must pass. Closed is terminal in the MVP.
+The state machine decides whether a transition is valid. `authorize` decides who may attempt it, and runs first, so a non-CSO's approval attempt is refused and audited even when the hazard isn't ready (Req 7.5).
 
 ### Library matcher (`src/domain/libraryMatcher.ts`) — Req 5.4
 
@@ -116,27 +129,37 @@ The state machine decides whether a transition is valid. The guard decides who m
 
 ### PHI pattern detector (`src/domain/phiDetector.ts`) — Req 12.4 (P1)
 
-`detectPhiPatterns(text)` returns the pattern *kinds* found (for example `nhs-number`, `dob`) and never the matched value, so callers cannot log or store it (Req 12.3). Tested with positive and negative fixtures made only of synthetic strings.
+`detectPhiPatterns(text)` returns the pattern *kinds* found (`nhs-number`, `mrn`, `date-of-birth`, `ssn`, `email`, `phone`) and never the matched value, so callers cannot log or store it (Req 12.3). Tested with positive and negative fixtures made only of synthetic strings.
 
-### Guards (`src/guards/`) — Req 7, 8, 13
+### Guards (`src/guards/`) — Req 7, 8, 13, 14, 15
 
-- `resolveRole(context, projectKey)` returns `Contributor`, `CSO` or `Admin`. CSO comes from the account IDs in project settings. Admin comes from Jira's project-admin permission check, called as the user.
-- `requireCso(context, projectKey)` and `requireAdmin(context, projectKey)` throw a typed `AuthorizationError` with a clear message.
-- On a rejected approval attempt by a non-CSO, `requireCso` writes an audit event recording the attempt before it throws (Req 7.5).
-- `writeAudit(event)` is the only function that touches the audit repository. It exposes append only. There is no update or delete function anywhere in the codebase (Req 8.2).
-- `guardedWrite(ctx, requirement, fn)` wraps a storage write: role check, optional PHI warning, write only if the value changed (Req 15.7), then the audit append with a field-level diff (Req 8.1).
+- `loadActor(deps, accountId, projectKey)` validates both, loads project settings and sets `isCso` from `settings.csoAccountIds`. The project key comes from the Forge context of the calling module.
+- `authorize(deps, actor, requirement, op, entityId)` with `requirement` one of `contributor`, `cso`, `admin`. Admin is Jira's `ADMINISTER_PROJECTS` (or `ADMINISTER`) permission, checked as the user via `/rest/api/3/mypermissions` and cached for the invocation. A refusal writes an `access` audit event `denied:<op>` against the target entity, then throws `FORBIDDEN` (Req 7.5).
+- `guardedWrite(deps, actor, requirement, op, changes, { counter?, raw? })` is the only write path **[fix 4]**. In order: licence check (read-only in unlicensed production, Req 14.3), `authorize`, field-level diff per change, drop changes with no diff (Req 15.7), then ONE `Db.commit` holding every entity and its audit event, plus any counter claim and snapshot chunks. There is never a change without its audit record.
+- `requireLicensed` uses `decideLicence(environmentType, license)` **[fix 6]**: any non-production environment is licensed; in production a missing licence object means licensing is off or the app is free; an inactive licence means read-only.
+- The audit trail has no update or delete operation anywhere (Req 8.2).
+
+Named requirement per operation:
+
+| Operation | Requirement |
+| --- | --- |
+| Create hazard, screen, add control, generate safety case, edit a Draft, Open → Controlled | `contributor` |
+| Edit a non-Draft hazard, approve, reject, accept, reopen, close, sign, set custom matrix | `cso` |
+| Update settings, make me CSO, load sample project | `admin` |
 
 ### Resolvers (`src/resolvers/`)
 
 | Resolver | Operations |
 | --- | --- |
-| Hazard | create, update, link to issue, transition, add control (creates Jira Task as the user, Req 6.1), list, get with audit history |
-| Screening | get latest, submit (computes outcome, matches library), create hazard from library entry |
-| Hazard Log | list with filters, heat-grid counts, onboarding state |
-| Onboarding | load sample project, make me CSO. Both call `requireAdmin` (Req 3.8) |
-| Settings | get, update (CSO IDs, in-scope work types, custom matrix) with audit |
-| Safety case | generate, get, export Markdown, sign (`requireCso`) |
-| Licence | read `license.active`; in production without it, set the view to read-only (Req 14) |
+| Shared | `bootstrap`: role, admin flag, licence state, settings, reference data (categories, matrix, questions) |
+| Hazard | `createHazard`, `updateHazard`, `transitionHazard`, `addControl` (creates a Jira Task as the user, links it to the hazard's stories, Req 6.1), `hazardDetail` (with audit history, newest first) |
+| Hazard Log | `hazardLog`: all hazards sorted by reference, plus both heat-grid counts |
+| Screening | `screeningPanel` (latest screen, suggestions, linked hazards), `submitScreening`, `createHazardFromLibrary` (hazard and screen update in one transaction), `createHazardForIssue` |
+| Onboarding | `loadSampleProject`, `makeMeCso`. Both admin-only (Req 3.8) |
+| Settings | `updateSettings` (admin), `setCustomMatrix` (CSO) |
+| Safety case | `listSafetyCases`, `generateSafetyCase`, `safetyCaseMarkdown`, `signSafetyCase` (CSO) |
+
+Every resolver returns `{ ok: true, data }` or `{ ok: false, code, error, details? }`. Unexpected errors return a generic message; the log records only the error's class name, never user text.
 
 If the user cannot create work items in the project, the add-control resolver surfaces Jira's permission error and creates nothing (Req 6.4).
 
@@ -148,14 +171,16 @@ Exactly four actions, each validating its inputs and reading Jira as the invokin
 | --- | --- |
 | `get-story-context(issueKey)` | No |
 | `search-hazard-library(query, category?)` | No |
-| `list-project-hazards(projectKey, status?)` | No |
-| `propose-draft-hazard(projectKey, issueKey, title, cause, effect, harm, libraryId?, suggestedConsequence?, suggestedLikelihood?, rationale)` | Draft hazard only, source `agent`, rationale stored |
+| `list-project-hazards(projectKey?, status?)` | No |
+| `propose-draft-hazard(issueKey, title, cause, effect, harm, rationale, libraryId?, category?, suggestedConsequence?, suggestedLikelihood?)` | Draft hazard only, source `agent`, rationale stored |
 
-`propose-draft-hazard` goes through `guardedWrite` like any other write. No action approves, accepts, rejects, signs or deletes (Req 9.3). The agent instructions require stated uncertainty, no claim that a story is safe, hazards presented as proposals, and a stop-and-ask when story text looks patient-identifiable (Req 9.5, 9.6). Any suggested consequence and likelihood are stored as suggestions and rated by `computeClinicalRisk`, not by the agent.
+Forge allows at most 10 inputs per action, so `propose-draft-hazard` takes the project from the work item key instead of a separate `projectKey` input. `category` is needed only when there is no `libraryId`. The acting user is `context.principal.accountId` from the function's context argument, never an input. Proposals with patient-like text are refused outright (no override for agents), and `get-story-context` returns a STOP warning instead of the text when the story looks patient-identifiable.
+
+`propose-draft-hazard` goes through `guardedWrite` like any other write. No action approves, accepts, rejects, signs or deletes (Req 9.3). The agent instructions require stated uncertainty, no claim that a story is safe, hazards presented as proposals, and a stop-and-ask when story text looks patient-identifiable (Req 9.5, 9.6). Any suggested consequence and likelihood are stored as `suggestedInitial` only. The hazard has no rating until a person sets one, which `computeClinicalRisk` then computes.
 
 ### Frontend (`src/frontend/`)
 
-UI Kit only. Every screen shows the banner "Do not enter patient-identifiable information." (Req 12.1). Screens: Hazard Log (table, filters, two heat grids, onboarding), hazard detail with audit history (Req 8.3), Clinical safety screen panel, settings, safety case view. The heat grid is a 5×5 table of counts built from `CONSEQUENCES` and `LIKELIHOODS`, so its axes cannot drift from the risk engine. Selecting a cell filters the list (Req 3.5).
+UI Kit only, three entry points: `hazardLog.tsx`, `issuePanel.tsx`, `settingsPage.tsx`, sharing `shared.tsx` and `hazardForms.tsx`. Every screen shows the banner "Do not enter patient-identifiable information." (Req 12.1). Screens: Hazard Log (table, filters, two heat grids, onboarding), hazard detail with audit history (Req 8.3), Clinical safety screen panel, settings, safety case view. The heat grid is a 5×5 table of counts built from `CONSEQUENCES` and `LIKELIHOODS`, so its axes cannot drift from the risk engine. Selecting a cell filters the list (Req 3.5).
 
 The consequence and likelihood definitions shown to users are copied from the published standard. Wording is marked `[VERIFY]` until the founder checks it (Req 2.6).
 
@@ -183,9 +208,13 @@ All records use Forge KVS custom entities via `@forge/kvs`. Each hazard is its o
 | `libraryId` | string? | |
 | `createdAt`, `updatedAt` | ISO string | |
 
-Indexes: by `projectKey` and by `status` (Req 1.6). Linked issue lookups use an issue-key index so the issue panel can list a work item's hazards (Req 1.4).
+Also stored: `closedReason?` (`rejected`, `resolved`, `not-applicable`), `suggestedInitial?` (agent hint), `createdBy`, `approvedBy?`, `approvedAt?`. Every attribute is declared in the manifest, because custom entities reject undeclared ones.
 
-The stored `rating` is derived data. It is recomputed by the resolver on every change to a consequence or likelihood, and when a project changes its matrix, existing hazards are re-rated in a batched, audited job that respects the 25-operation limit.
+Indexes: `by-project` (partition `projectKey`, range `reference`) and `by-project-status` (partition `projectKey`, range `status`) (Req 1.6). Array attributes can't be indexed, so the issue panel finds a work item's hazards by filtering the project's list on `issueKeys` and `controls` (Req 1.4). That is one or two pages of reads for projects of the size this MVP targets.
+
+**[fix 1]** The stored `rating` is computed when a consequence or likelihood is saved. Nothing re-rates existing hazards. A custom matrix can be set only by a CSO and only while every hazard in the project is still Draft (or was rejected), so an approved rating never changes underneath its approval.
+
+**[fix 5]** References come from a `hazard-counter` entity per project. A create reads the counter (creating it once with `FAIL_IF_EXISTS`), then commits the hazards, their audit events and `next = n + count` in one transaction with the condition `next == n`. If another write got there first, the condition fails and the create retries (up to 8 times) with a fresh number. `tests/services/hazards.test.ts` runs six concurrent creates and checks that the race happened and the references are still HAZ-001 to HAZ-006.
 
 ### Screening
 
@@ -193,19 +222,23 @@ The stored `rating` is derived data. It is recomputed by the resolver on every c
 
 ### SafetyCase
 
-`id`, `projectKey`, `version`, `generatedAt`, `status` (`Generated` or `Signed`), `snapshot` (hazard snapshot, split across chunk records if over the value limit, Req 10.2), `signedBy`, `signedAt`, `confluencePageId?` (P1). Once `status` is `Signed`, the repository rejects any update.
+`id`, `projectKey`, `version`, `generatedAt`, `generatedBy`, `status` (`Generated` or `Signed`), `chunkCount`, `hazardCount`, `openHighRiskCount`, `signedBy?`, `signedAt?`, `confluencePageId?` (P1). The report Markdown and the hazard snapshot are stored together as JSON split into plain key-value chunks of at most 50,000 characters (`safety-case-snapshot:<id>:<n>`), written in the same transaction as the record (Req 10.2). Only the latest version can be signed, and a Signed record is never written again (Req 10.4).
 
 ### AuditEvent
 
-`id`, `entityType`, `entityId`, `action`, `actor` (account ID), `timestamp`, `diff` (field-level, before and after). Append only (Req 8). Diffs of hazard text never include values that the PHI detector flagged (P1).
+`id` (`<timestamp>-<uuid>`), `projectKey`, `entityType` (`hazard`, `screening`, `settings`, `safety-case`, `access`), `entityId`, `action`, `actor` (account ID), `timestamp`, `diff` (field-level, before and after). Indexes: `by-entity` and `by-project`, both ranged on `timestamp`. Append only (Req 8). PHI-flagged text is not saved unless the user confirms it is not patient data, so diffs only hold confirmed text (P1).
 
 ### Settings
 
-`projectKey`, `csoAccountIds`, `inScopeWorkTypes`, `customMatrix?` (validated by `validateRiskMatrix`), `validatorEnabled` (P1), `phiWarningsEnabled` (P1).
+`projectKey`, `csoAccountIds`, `inScopeWorkTypes`, `customMatrix?` (validated by `validateRiskMatrix`), `validatorEnabled` (P1, stored but not yet used), `phiWarningsEnabled` (P1), `sampleLoadedAt?`.
+
+### HazardCounter
+
+`projectKey`, `next` (integer). Keyed by project key. See [fix 5] above.
 
 ### Hazard library
 
-`src/data/hazard-library.json`: 25–30 entries, each with `id`, `category`, `title`, `typicalCauses`, `typicalEffects`, `potentialHarm`, `suggestedControls`, `keywords`. Founder-authored. No patient data (Req 5).
+`src/data/hazard-library.json`: 25–30 entries, each with `id`, `category`, `title`, `typicalCauses`, `typicalEffects`, `potentialHarm`, `suggestedControls`, `keywords`. 28 entries across the 7 categories, drafted by Claude and flagged DRAFT in the file until the founder reviews and rewrites them. No patient data (Req 5).
 
 ## Error Handling
 
@@ -221,13 +254,15 @@ The stored `rating` is derived data. It is recomputed by the resolver on every c
 | Edit to a Signed safety case | Reject | 10.4 |
 | Production without an active licence | Read-only view with licence message, no data deleted | 14.3 |
 | Confluence unavailable (P1) | Fall back to Markdown export and explain why | 16.2 |
-| Storage value over 240 KiB | Split across records (snapshots) or reject (other entities) | 15.6 |
+| Storage value over 240 KiB | Split across chunks (snapshots); other entities are bounded by input limits (2,000 characters per text field, 50 linked items) | 15.6 |
+| Patient-like text in a save | Warn with field names and pattern kinds, never the value; save only after the user confirms. Agent proposals are refused | 12.3 |
+| Two creates race for the same HAZ number | Counter condition fails; retry with a fresh number | 1.1 |
 
 Errors returned to the UI are typed and carry a user-readable message. They never include stack traces or field values from hazard text.
 
 ## Testing Strategy
 
-Vitest. `npm run verify` runs lint, typecheck, tests and `forge lint`. A task is done only when it passes. `tests/` mirrors `src/` one-to-one.
+Vitest. `npm run ci` runs lint, typecheck, tests and the offline manifest check, and needs no login, so GitHub Actions runs it. `npm run verify` adds `forge lint`, which needs `forge login`. A task is done only when `verify` passes. Service tests use `tests/fakes.ts` (in-memory `Db` and Jira) instead of Forge mocks.
 
 | Area | Tests |
 | --- | --- |
@@ -254,11 +289,11 @@ Test data is synthetic. No patient data appears in any fixture.
 | 5 Hazard library | Data Models: Hazard library; library matcher |
 | 6 Controls | Resolvers: Hazard (add control); state machine |
 | 7 Roles and approval | Guards |
-| 8 Audit trail | Guards: `writeAudit`; Data Models: AuditEvent |
+| 8 Audit trail | Guards: `guardedWrite`, `authorize`; Data Models: AuditEvent |
 | 9 Rovo agent | Rovo actions |
 | 10 Safety case | Resolvers: Safety case; Data Models: SafetyCase |
-| 11 Sample data | Resolvers: Onboarding |
+| 11 Sample data | Resolvers: Onboarding; `src/data/sampleProject.ts` |
 | 12 No-PHI | Frontend banner; PHI detector; data models |
 | 13 Settings | Resolvers: Settings; Guards |
-| 14 Licensing | Resolvers: Licence; Forge modules |
+| 14 Licensing | Guards: `requireLicensed`, `decideLicence`; Forge modules |
 | 15 Platform constraints | Architecture rules; Data Models; Error Handling |

@@ -16,7 +16,8 @@ A Forge app for Jira Cloud: clinical safety screening of user stories, a DCB0129
 
 ## Commands
 
-- `npm run verify` — lint, typecheck, unit tests, `forge lint`. A task is done only when this passes.
+- `npm run ci` — lint, typecheck, unit tests, offline manifest check. Needs no login; GitHub Actions runs this.
+- `npm run verify` — `npm run ci` plus `forge lint`. A task is done only when this passes.
 - `forge tunnel` — local development against the dev site.
 - Never run `forge deploy -e production`. Production deploys are done by the founder.
 
