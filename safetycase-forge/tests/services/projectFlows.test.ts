@@ -68,12 +68,14 @@ describe('screening', () => {
     expect(suggestions[0].entry.id).toBe('LIB-DSP-01'); // category match plus "result", "banner", "cache" keywords
 
     const h = await createHazardFromLibrary(w.deps, dev, 'WARD-1', 'LIB-DSP-01', screening.id);
+    // The same library entry can't be logged twice for one work item (double click or stale panel).
+    expect(await code(createHazardFromLibrary(w.deps, dev, 'WARD-1', 'LIB-DSP-01', screening.id))).toBe('INVALID');
     expect(h).toMatchObject({ status: 'Draft', source: 'library', libraryId: 'LIB-DSP-01', issueKeys: ['WARD-1'] });
     const panel = await screeningPanel(w.deps, dev, 'WARD-1');
     expect(panel.latest?.hazardIds).toEqual([h.id]);
     // Hazard and screen update were one transaction.
-    const last = w.db.commits.at(-1)!;
-    expect(last.puts.map((p) => p.entity)).toEqual([ENTITY.hazard, ENTITY.audit, ENTITY.screening, ENTITY.audit]);
+    const created = w.db.commits.find((c) => c.puts.some((p) => p.entity === ENTITY.hazard && p.key === h.id))!;
+    expect(created.puts.map((p) => p.entity)).toEqual([ENTITY.hazard, ENTITY.audit, ENTITY.screening, ENTITY.audit]);
   });
 
   it('stores a confirmed screening rationale with patient-like values removed', async () => {

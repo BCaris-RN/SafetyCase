@@ -8,7 +8,7 @@ import { AppError, invalid, notFound } from '../guards/errors';
 import { guardedWrite } from '../guards/guardedWrite';
 import { JiraError, type StoryContext } from '../integrations/jira';
 import { ENTITY } from '../storage/db';
-import { createHazards } from './hazards';
+import { createHazards, hazardsForIssue } from './hazards';
 import { optionalText, phiCheck } from './validate';
 
 async function story(deps: Deps, issueKey: string): Promise<StoryContext> {
@@ -74,6 +74,9 @@ export async function createHazardFromLibrary(
   const issueKey = assertIssueKey(rawIssueKey, actor.projectKey);
   const entry = deps.library.find((e) => e.id === rawLibraryId);
   if (!entry) throw invalid('Unknown hazard library entry.');
+  // One live hazard per library entry per work item: a double click or a stale panel can't log the same hazard twice.
+  const existing = (await hazardsForIssue(deps, actor, issueKey)).find((h) => h.libraryId === entry.id && h.status !== 'Closed');
+  if (existing) throw invalid(`This hazard is already logged for ${issueKey} as ${existing.reference}.`);
   const readScreening = async () => (await deps.db.listScreenings(issueKey)).find((s) => s.id === rawScreeningId);
   if (rawScreeningId !== undefined && !(await readScreening())) throw notFound('That screen');
   const [hazard] = await createHazards(

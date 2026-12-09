@@ -80,17 +80,19 @@ function Suggestions({
   /** Hazards already linked to this work item, so a suggestion that is already logged isn't offered twice. */
   linked: Hazard[];
   screeningId?: string;
-  onCreated: () => void;
+  onCreated: () => Promise<void> | void;
 }) {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState<string>();
   if (!items.length) return null;
   const create = async (libraryId: string) => {
     setBusy(libraryId);
+    setError(undefined);
     const r = await call<Hazard>('createHazardFromLibrary', { libraryId, screeningId });
-    setBusy(undefined);
-    if (r.ok) onCreated();
+    // Stay busy until the panel has reloaded, so the new hazard shows as "Already logged" before any second click.
+    if (r.ok) await onCreated();
     else setError(r.error);
+    setBusy(undefined);
   };
   return (
     <Stack space="space.100">
@@ -132,9 +134,9 @@ function App() {
   const p = panel.data;
   const latest = fresh?.screening ?? p?.latest;
   const suggestions = fresh?.suggestions ?? p?.suggestions ?? [];
-  const reload = () => {
+  const reload = async () => {
     setFresh(undefined);
-    void panel.reload();
+    await panel.reload();
   };
 
   return (
@@ -197,7 +199,7 @@ function App() {
           onClose={() => setCreating(false)}
           onSaved={() => {
             setCreating(false);
-            reload();
+            void reload();
           }}
         />
       ) : null}
