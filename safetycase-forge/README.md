@@ -22,6 +22,7 @@ Built for DCB0129: a clinical safety screen on every Jira story, a hazard log th
 | --- | --- |
 | **Clinical safety screen** (issue panel) | Seven yes/no questions per story. Any Yes suggests starting points from a hazard library and creates Draft hazards linked to the story. Works with Rovo off. |
 | **Hazard Log** (project page) | Every hazard with cause, effect, harm, initial and residual risk, controls and linked work. Two clickable 5×5 heat grids. |
+| **Done gate** (workflow validator) | Optional. In-scope work can't move to Done until it has a clinical safety screen, right inside the Jira workflow people already use. |
 | **Controls as real work** | "Add control" creates a Jira Task as you, so mitigation shows up in the sprint. |
 | **CSO approval, enforced in the backend** | Only named CSOs approve, reject, accept residual risk or sign. Every refused attempt is recorded. |
 | **Audit trail** | Every change writes a field-level audit event in the same transaction as the change. Nothing edits or deletes audit events. |
@@ -38,6 +39,20 @@ Built for DCB0129: a clinical safety screen on every Jira story, a hazard log th
 5. Open one of the new stories and use the **Clinical safety screen** panel. Answer Yes to "display of clinical data" and create a Draft from a suggestion.
 6. Back on the Hazard Log, open the **Safety case** tab, select **Generate safety case**, then **View Markdown** and **Sign**.
 7. Optional: with Rovo on, open the **Clinical Safety Screener** agent and ask it to screen one of the stories.
+8. Optional Done gate: in project settings → **SafetyCase**, turn on "Block Done until in-scope work has a clinical safety screen". Then add the **SafetyCase: screened before Done** validator to the Done transition in the workflow editor. Try moving an unscreened story to Done.
+
+## Agent card: Clinical Safety Screener
+
+| | |
+| --- | --- |
+| **Purpose** | Reads a Jira story and suggests how the change could hurt a patient, for a Clinical Safety Officer to review. |
+| **Actions** | `get-story-context`, `search-hazard-library` and `list-project-hazards` read. `propose-draft-hazard` creates a Draft, nothing more. |
+| **Can't do** | Approve, reject, rate, accept, close, sign or delete. No action exists for these, and the backend refuses them anyway. |
+| **Acts as** | The person using it. It sees only what their Jira permissions allow. |
+| **Known risks** | It sees the story's text only. Not the code, not the users, not the clinical setting. It can miss a hazard or suggest one that doesn't apply. |
+| **Mitigations** | Every proposal stays a Draft until a CSO approves it. A person sets every rating. If a story looks like it holds patient data, the agent stops and asks for it to be removed. |
+| **Data** | Nothing leaves Atlassian. No Forge LLM calls. |
+| **Evaluation** | 20-story test set, 10 clinically relevant and 10 not. Result published here once it's run. |
 
 ## How it's built
 
@@ -49,7 +64,7 @@ Built for DCB0129: a clinical safety screen on every Jira story, a hazard log th
 
 ```
 npm ci
-npm run ci        # lint, typecheck, 106 unit tests, offline manifest validation
+npm run ci        # lint, typecheck, 117 unit tests, offline manifest validation
 npm run verify    # the above plus forge lint (needs forge login)
 ```
 

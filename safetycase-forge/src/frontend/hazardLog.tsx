@@ -20,6 +20,7 @@ import ForgeReconciler, {
   Tabs,
   Text,
   User,
+  xcss,
 } from '@forge/react';
 import type { Grid } from '../domain/heatGrid';
 import type { AuditEvent, Category, Hazard, HazardStatus, SafetyCaseRecord } from '../domain/types';
@@ -41,7 +42,11 @@ import {
 interface LogData {
   hazards: Hazard[];
   grids: { initial: Grid; residual: Grid };
+  unrated: { initial: number; residual: number };
 }
+
+const filterBox = xcss({ width: '180px' });
+const wideFilterBox = xcss({ width: '280px' });
 
 const STATUSES: HazardStatus[] = ['Draft', 'Open', 'Controlled', 'Accepted', 'Closed'];
 const opt = (v: string) => ({ label: v, value: v });
@@ -106,7 +111,10 @@ function HazardsTab({ boot, data, reload }: { boot: Bootstrap; data: LogData; re
         if (residual && h.residual?.rating !== residual) return false;
         if (cell) {
           const r = h[cell.grid];
-          if (h.status === 'Closed' || !r || r.likelihood !== cell.likelihood || r.consequence !== cell.consequence) return false;
+          if (h.status === 'Closed') return false;
+          if (cell.unrated) {
+            if (r) return false;
+          } else if (!r || r.likelihood !== cell.likelihood || r.consequence !== cell.consequence) return false;
         }
         return true;
       }),
@@ -120,12 +128,12 @@ function HazardsTab({ boot, data, reload }: { boot: Bootstrap; data: LogData; re
     <Stack space="space.200">
       <ErrorBox error={error} />
       <Inline space="space.400" shouldWrap>
-        <HeatGrid title="Initial risk" which="initial" grid={data.grids.initial} matrix={matrix} consequences={consequences} likelihoods={likelihoods} selected={cell} onSelect={setCell} />
-        <HeatGrid title="Residual risk" which="residual" grid={data.grids.residual} matrix={matrix} consequences={consequences} likelihoods={likelihoods} selected={cell} onSelect={setCell} />
+        <HeatGrid title="Initial risk" which="initial" grid={data.grids.initial} unrated={data.unrated.initial} matrix={matrix} consequences={consequences} likelihoods={likelihoods} selected={cell} onSelect={setCell} />
+        <HeatGrid title="Residual risk" which="residual" grid={data.grids.residual} unrated={data.unrated.residual} matrix={matrix} consequences={consequences} likelihoods={likelihoods} selected={cell} onSelect={setCell} />
       </Inline>
       {cell ? (
         <Inline space="space.100" alignBlock="center">
-          <Text>{`Showing ${cell.grid} risk: ${cell.likelihood} likelihood × ${cell.consequence} consequence`}</Text>
+          <Text>{cell.unrated ? `Showing active hazards with no ${cell.grid} rating yet` : `Showing ${cell.grid} risk: ${cell.likelihood} likelihood × ${cell.consequence} consequence`}</Text>
           <Button appearance="subtle" onClick={() => setCell(undefined)}>
             Clear
           </Button>
@@ -133,19 +141,20 @@ function HazardsTab({ boot, data, reload }: { boot: Bootstrap; data: LogData; re
       ) : null}
 
       <Inline space="space.150" alignBlock="end" shouldWrap>
-        <Box>
+        <Box xcss={filterBox}>
           <Label labelFor="f-status">Status</Label>
-          <Select inputId="f-status" isClearable options={STATUSES.map(opt)} onChange={(o: { value: HazardStatus } | null) => setStatus(o?.value)} />
+          <Select inputId="f-status" isClearable placeholder="All statuses" options={STATUSES.map(opt)} onChange={(o: { value: HazardStatus } | null) => setStatus(o?.value)} />
         </Box>
-        <Box>
+        <Box xcss={wideFilterBox}>
           <Label labelFor="f-cat">Category</Label>
-          <Select inputId="f-cat" isClearable options={categories} onChange={(o: { value: Category } | null) => setCategory(o?.value)} />
+          <Select inputId="f-cat" isClearable placeholder="All categories" options={categories} onChange={(o: { value: Category } | null) => setCategory(o?.value)} />
         </Box>
-        <Box>
+        <Box xcss={filterBox}>
           <Label labelFor="f-res">Residual risk</Label>
           <Select
             inputId="f-res"
             isClearable
+            placeholder="Any"
             options={[1, 2, 3, 4, 5].map((n) => ({ label: String(n), value: n }))}
             onChange={(o: { value: number } | null) => setResidual(o?.value)}
           />

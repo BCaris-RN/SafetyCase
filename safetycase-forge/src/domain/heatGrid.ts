@@ -14,6 +14,11 @@ export function emptyGrid(): Grid {
   return g;
 }
 
+/** Active hazards with no rating for this grid yet, such as new Drafts from the library or the agent. */
+export function unratedCount(hazards: readonly Hazard[], which: 'initial' | 'residual'): number {
+  return hazards.filter((h) => h.status !== 'Closed' && !h[which]).length;
+}
+
 /** Counts hazards per cell. Closed hazards are excluded. */
 export function heatGrid(hazards: readonly Hazard[], which: 'initial' | 'residual'): Grid {
   const g = emptyGrid();

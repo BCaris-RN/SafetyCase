@@ -17,6 +17,8 @@ export interface JiraPort {
   canSeeProject(projectKey: string): Promise<boolean>;
   getIssue(issueKey: string): Promise<StoryContext | undefined>;
   getProjectName(projectKey: string): Promise<string>;
+  /** The user's display name, or the account ID when Jira won't say. */
+  getUserDisplayName(accountId: string): Promise<string>;
   /** Creates a work item, preferring the first available type from `preferredTypes`. Returns its key. */
   createIssue(projectKey: string, summary: string, description: string, preferredTypes: string[]): Promise<string>;
   linkIssues(fromKey: string, toKey: string): Promise<void>;
@@ -98,6 +100,17 @@ export class ForgeJira implements JiraPort {
     if (!res.ok) return projectKey;
     const body = (await res.json()) as { name?: string };
     return body.name ?? projectKey;
+  }
+
+  async getUserDisplayName(accountId: string): Promise<string> {
+    try {
+      const res = await api.asUser().requestJira(route`/rest/api/3/user?accountId=${accountId}`);
+      if (!res.ok) return accountId;
+      const body = (await res.json()) as { displayName?: string };
+      return body.displayName || accountId;
+    } catch {
+      return accountId;
+    }
   }
 
   private async pickIssueType(projectKey: string, preferred: string[]): Promise<string> {

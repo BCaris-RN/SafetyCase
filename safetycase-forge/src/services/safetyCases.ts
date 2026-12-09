@@ -1,6 +1,6 @@
 // Safety case reports (Requirement 10). A generated report freezes the hazard log at that moment; a signed one never changes.
 
-import { buildSafetyCaseMarkdown, openHighRisk } from '../domain/report';
+import { buildSafetyCaseMarkdown, openHighRisk, signatureBlock } from '../domain/report';
 import type { Hazard, SafetyCaseRecord } from '../domain/types';
 import type { Actor, Deps } from '../guards/context';
 import { invalid, notFound } from '../guards/errors';
@@ -21,10 +21,11 @@ export async function listSafetyCases(deps: Deps, actor: Actor): Promise<SafetyC
 }
 
 export async function generateSafetyCase(deps: Deps, actor: Actor): Promise<SafetyCaseRecord> {
-  const [hazards, existing, projectName] = await Promise.all([
+  const [hazards, existing, projectName, generatedByName] = await Promise.all([
     deps.db.listHazards(actor.projectKey),
     listSafetyCases(deps, actor),
     deps.jira.getProjectName(actor.projectKey),
+    deps.jira.getUserDisplayName(actor.accountId),
   ]);
   hazards.sort(byReference);
   const version = (existing[0]?.version ?? 0) + 1;
@@ -34,7 +35,7 @@ export async function generateSafetyCase(deps: Deps, actor: Actor): Promise<Safe
     projectName,
     version,
     generatedAt,
-    generatedBy: actor.accountId,
+    generatedBy: generatedByName,
     hazards,
   });
   const snapshot: SafetyCaseSnapshot = { markdown, hazards };
@@ -77,6 +78,14 @@ export async function readSnapshot(deps: Deps, actor: Actor, id: unknown): Promi
   if (parts.some((p) => p === undefined)) throw notFound('Part of that safety case snapshot');
   const snap = JSON.parse(parts.join('')) as SafetyCaseSnapshot;
   return { ...snap, record };
+}
+
+/** The report as people read and export it: the frozen snapshot, plus the signature record once signed. */
+export async function safetyCaseMarkdown(deps: Deps, actor: Actor, id: unknown): Promise<string> {
+  const { markdown, record } = await readSnapshot(deps, actor, id);
+  if (record.status !== 'Signed' || !record.signedBy || !record.signedAt) return markdown;
+  const name = await deps.jira.getUserDisplayName(record.signedBy);
+  return markdown + signatureBlock(name, record.signedAt, record.version);
 }
 
 /** CSO-only. Signs the latest generated version; a signed report is final (Requirement 10.4). */

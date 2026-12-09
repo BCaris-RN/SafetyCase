@@ -122,6 +122,13 @@ describe('safety case', () => {
     expect(signed).toMatchObject({ status: 'Signed', signedBy: CSO });
     expect(await code(signSafetyCase(w.deps, await w.as(CSO), v2.id))).toBe('INVALID');
     expect((await listSafetyCases(w.deps, dev)).map((s) => s.version)).toEqual([2, 1]);
+    // People read names, not account IDs; the signature record is added to the frozen report once signed.
+    expect(snap.markdown).toContain('by Dana Dev');
+    const { safetyCaseMarkdown } = await import('../../src/services/safetyCases');
+    const signedText = await safetyCaseMarkdown(w.deps, dev, v2.id);
+    expect(signedText).toContain('Version 2 signed by Casey CSO, Clinical Safety Officer');
+    expect(signedText.startsWith(snap.markdown)).toBe(true);
+    expect(await safetyCaseMarkdown(w.deps, dev, v1.id)).not.toContain('Signature record');
   });
 });
 

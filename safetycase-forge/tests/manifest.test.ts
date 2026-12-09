@@ -31,12 +31,26 @@ describe('manifest', () => {
     for (const fn of modules.function as { key: string; handler: string }[]) {
       const [file, name] = fn.handler.split('.');
       if (file === 'actions/index') expect(typeof exported[name]).toBe('function');
+      else if (file === 'validators/index') expect(name).toBe('screenedBeforeDone');
       else expect(fn.handler).toBe('resolvers/index.handler');
       expect(fn.key.length).toBeLessThanOrEqual(23);
     }
   });
 
-  it('keeps licensing in the manifest and uses the arm64 Node runtime', () => {
+  it('wires the Done-gate validator to its function', () => {
+    const [v] = modules['jira:workflowValidator'];
+    expect(v.function).toBe('fn-validator');
+    expect(modules.function.find((f: { key: string }) => f.key === 'fn-validator').handler).toBe('validators/index.screenedBeforeDone');
+  });
+
+  it("lets TypeScript emit, because Forge's bundler compiles through tsconfig.json", () => {
+    // "noEmit": true makes forge deploy fail with "TypeScript emitted no output". Typecheck uses `tsc --noEmit` instead.
+    const tsconfig = JSON.parse(readFileSync(new URL('../tsconfig.json', import.meta.url), 'utf8'));
+    expect(tsconfig.compilerOptions.noEmit).toBeUndefined();
+    expect(tsconfig.compilerOptions.outDir).toBe('dist');
+  });
+
+    it('keeps licensing in the manifest and uses the arm64 Node runtime', () => {
     expect(manifest.app.licensing).toHaveProperty('enabled');
     expect(manifest.app.runtime.name).toMatch(/^nodejs\d+\.x$/);
   });

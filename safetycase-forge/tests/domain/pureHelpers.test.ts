@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fieldDiff, hasChanges } from '../../src/domain/diff';
-import { heatGrid } from '../../src/domain/heatGrid';
+import { heatGrid, unratedCount } from '../../src/domain/heatGrid';
 import { matchLibrary } from '../../src/domain/libraryMatcher';
 import { detectPhiInFields, detectPhiPatterns, redactPhi } from '../../src/domain/phiDetector';
 import { buildSafetyCaseMarkdown, openHighRisk } from '../../src/domain/report';
@@ -74,6 +74,12 @@ describe('heatGrid and report', () => {
     expect(heatGrid(hz, 'initial').Low.Minor).toBe(0); // closed excluded
     expect(heatGrid(hz, 'residual')['Very low'].Major).toBe(1);
   });
+  it('counts active hazards that have no rating yet', () => {
+    expect(unratedCount(hz, 'initial')).toBe(0);
+    expect(unratedCount(hz, 'residual')).toBe(1); // HAZ-001 is Open with no residual; closed HAZ-003 is excluded
+    expect(unratedCount([...hz, hazard({ id: 'h4', reference: 'HAZ-004' })], 'initial')).toBe(1);
+  });
+
   it('flags hazards still rated 4 or 5', () => {
     expect(openHighRisk(hz).map((h) => h.reference)).toEqual(['HAZ-001']);
   });
@@ -85,5 +91,6 @@ describe('heatGrid and report', () => {
     expect(md).toContain('| HAZ-002 |');
     expect(md).toContain('Closed (rejected)');
     expect(md).toContain('## Sign-off');
+    expect(md).toContain('Not yet rated: 1');
   });
 });

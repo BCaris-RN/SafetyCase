@@ -113,6 +113,13 @@ export class FakeJira implements JiraPort {
   async getProjectName(projectKey: string) {
     return `${projectKey} project`;
   }
+  names = new Map<string, string>([
+    ['acc-cso', 'Casey CSO'],
+    ['acc-dev', 'Dana Dev'],
+  ]);
+  async getUserDisplayName(accountId: string) {
+    return this.names.get(accountId) ?? accountId;
+  }
   async createIssue(projectKey: string, summary: string, description: string, preferred: string[]) {
     if (this.failCreate) throw this.failCreate;
     const key = `${projectKey}-${++this.seq}`;

@@ -3,7 +3,7 @@
 
 import Resolver from '@forge/resolver';
 import { CONSEQUENCES, LIKELIHOODS, RISK_LABELS, DEFAULT_MATRIX } from '../domain/riskMatrix';
-import { heatGrid } from '../domain/heatGrid';
+import { heatGrid, unratedCount } from '../domain/heatGrid';
 import { SCREENING_QUESTIONS } from '../domain/screening';
 import { CATEGORIES, CATEGORY_LABELS } from '../domain/types';
 import { LIBRARY_STATUS } from '../data/library';
@@ -72,7 +72,11 @@ export const HANDLERS: Record<string, Handler> = {
   // Hazard Log
   hazardLog: async (deps, actor) => {
     const list = await hazards.listHazards(deps, actor);
-    return { hazards: list, grids: { initial: heatGrid(list, 'initial'), residual: heatGrid(list, 'residual') } };
+    return {
+      hazards: list,
+      grids: { initial: heatGrid(list, 'initial'), residual: heatGrid(list, 'residual') },
+      unrated: { initial: unratedCount(list, 'initial'), residual: unratedCount(list, 'residual') },
+    };
   },
   hazardDetail: (deps, actor, p) => hazards.hazardDetail(deps, actor, p.id),
   createHazard: (deps, actor, p) => hazards.createHazard(deps, actor, p.hazard, p.acknowledgePhi === true),
@@ -87,7 +91,7 @@ export const HANDLERS: Record<string, Handler> = {
   // Safety case
   listSafetyCases: (deps, actor) => safetyCases.listSafetyCases(deps, actor),
   generateSafetyCase: (deps, actor) => safetyCases.generateSafetyCase(deps, actor),
-  safetyCaseMarkdown: async (deps, actor, p) => (await safetyCases.readSnapshot(deps, actor, p.id)).markdown,
+  safetyCaseMarkdown: (deps, actor, p) => safetyCases.safetyCaseMarkdown(deps, actor, p.id),
   signSafetyCase: (deps, actor, p) => safetyCases.signSafetyCase(deps, actor, p.id),
 
   // Settings

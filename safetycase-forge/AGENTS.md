@@ -46,7 +46,7 @@ Treat as P0:
 Treat as P1:
 - A changed requirement with no matching test, or a test or check that was weakened, skipped or deleted.
 - Unvalidated input from the UI or from an agent action.
-- Jira content read as the app where it should be read as the user.
+- Jira content read as the app where it should be read as the user. The one allowed `asApp()` read is `src/integrations/jiraApp.ts`, used by the workflow validator for project, work type and status category only (see design.md).
 - Risk-matrix values that differ from Requirement 2.
 
 ## When unsure

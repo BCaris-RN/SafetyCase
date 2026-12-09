@@ -10,6 +10,7 @@ function General({ boot, onSaved }: { boot: Bootstrap; onSaved: () => void }) {
   const [csos, setCsos] = useState<string[]>(s.csoAccountIds);
   const [types, setTypes] = useState(s.inScopeWorkTypes.join(', '));
   const [phi, setPhi] = useState(s.phiWarningsEnabled);
+  const [gate, setGate] = useState(s.validatorEnabled);
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
   const editable = boot.isAdmin && boot.licence.licensed;
@@ -22,6 +23,7 @@ function General({ boot, onSaved }: { boot: Bootstrap; onSaved: () => void }) {
         csoAccountIds: csos,
         inScopeWorkTypes: types.split(',').map((t) => t.trim()).filter(Boolean),
         phiWarningsEnabled: phi,
+        validatorEnabled: gate,
       },
     });
     if (r.ok) {
@@ -46,13 +48,20 @@ function General({ boot, onSaved }: { boot: Bootstrap; onSaved: () => void }) {
         }}
       />
       <Box>
-        <Label labelFor="types">In-scope work types (comma separated)</Label>
+        <Label labelFor="types">In-scope work types (comma separated; leave empty for all)</Label>
         <Textfield id="types" isDisabled={!editable} value={types} onChange={(e) => setTypes(e.target.value)} placeholder="Story, Bug" />
       </Box>
       <Inline space="space.100" alignBlock="center">
         <Toggle id="phi" isChecked={phi} isDisabled={!editable} onChange={() => setPhi(!phi)} />
         <Label labelFor="phi">Warn when text looks like patient-identifiable information</Label>
       </Inline>
+      <Inline space="space.100" alignBlock="center">
+        <Toggle id="gate" isChecked={gate} isDisabled={!editable} onChange={() => setGate(!gate)} />
+        <Label labelFor="gate">Block Done until in-scope work has a clinical safety screen</Label>
+      </Inline>
+      <Text size="small">
+        To turn the gate on, also add the "SafetyCase: screened before Done" validator to your workflow's Done transition in Jira's workflow editor. It only blocks moves into a Done-category status.
+      </Text>
       <ErrorBox error={error} />
       {saved ? (
         <SectionMessage appearance="success">

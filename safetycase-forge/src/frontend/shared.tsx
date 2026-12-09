@@ -108,7 +108,7 @@ const cellStyle = (rating: ClinicalRisk, selected: boolean) =>
   xcss({
     // xcss accepts design tokens as strings; the cast keeps the token table above in one place.
     backgroundColor: CELL_BG[rating] as 'color.background.accent.red.subtler',
-    width: '64px',
+    width: '88px',
     height: '40px',
     borderRadius: 'border.radius',
     borderWidth: selected ? 'border.width.outline' : 'border.width',
@@ -119,13 +119,13 @@ const cellStyle = (rating: ClinicalRisk, selected: boolean) =>
   });
 
 const labelCell = xcss({ width: '84px', paddingBlock: 'space.100' });
-const headCell = xcss({ width: '64px' });
+// Wide enough for "Considerable" and "Catastrophic" so the column labels don't run into each other.
+const headCell = xcss({ width: '88px' });
 
-export interface CellRef {
-  grid: 'initial' | 'residual';
-  likelihood: Likelihood;
-  consequence: Consequence;
-}
+/** A selected heat-grid cell, or the "Not yet rated" count under a grid. */
+export type CellRef =
+  | { grid: 'initial' | 'residual'; likelihood: Likelihood; consequence: Consequence; unrated?: undefined }
+  | { grid: 'initial' | 'residual'; unrated: true; likelihood?: undefined; consequence?: undefined };
 
 /** 5×5 heat grid (Requirement 3.4–3.5). Each cell shows a count; selecting a cell filters the list. */
 export function HeatGrid(props: {
@@ -135,10 +135,13 @@ export function HeatGrid(props: {
   matrix: RiskMatrix;
   consequences: Consequence[];
   likelihoods: Likelihood[];
+  /** Active hazards with no rating for this grid; shown under it so new Drafts are never invisible. */
+  unrated: number;
   selected?: CellRef;
   onSelect: (cell?: CellRef) => void;
 }) {
   const rows = [...props.likelihoods].reverse();
+  const unratedSelected = props.selected?.grid === props.which && props.selected.unrated === true;
   return (
     <Stack space="space.050">
       <Text weight="bold">{props.title}</Text>
@@ -158,7 +161,7 @@ export function HeatGrid(props: {
             <Text size="small">{l}</Text>
           </Box>
           {props.consequences.map((c) => {
-            const isSel = props.selected?.grid === props.which && props.selected.likelihood === l && props.selected.consequence === c;
+            const isSel = props.selected?.grid === props.which && !props.selected.unrated && props.selected.likelihood === l && props.selected.consequence === c;
             const count = props.grid[l][c];
             return (
               <Pressable
@@ -172,6 +175,15 @@ export function HeatGrid(props: {
           })}
         </Inline>
       ))}
+      <Inline>
+        <Button
+          appearance={unratedSelected ? 'primary' : 'subtle'}
+          isDisabled={!props.unrated && !unratedSelected}
+          onClick={() => props.onSelect(unratedSelected ? undefined : { grid: props.which, unrated: true })}
+        >
+          {`Not yet rated: ${props.unrated}`}
+        </Button>
+      </Inline>
     </Stack>
   );
 }

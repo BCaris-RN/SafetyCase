@@ -58,6 +58,7 @@ Rovo agent ──▶ actions ─────────────────
 | `jira:projectPage` "Hazard Log" | List, filters, heat grids, onboarding, safety case generation | 3, 10, 11 |
 | `jira:issuePanel` "Clinical safety screen" | Screening flow, hazard creation from library | 4 |
 | `jira:projectSettingsPage` "SafetyCase" | CSO IDs, in-scope work types, PHI warnings, custom matrix (CSO) | 13, 2.5 |
+| `jira:workflowValidator` "SafetyCase: screened before Done" (Preview module, P1) | Blocks in-scope work from a Done-category status until it has a screen | 17 |
 | `rovo:agent` `clinical-safety-screener` | Agent definition and instructions | 9 |
 | `action` ×4 | `get-story-context`, `search-hazard-library`, `list-project-hazards`, `propose-draft-hazard` | 9 |
 
@@ -179,6 +180,12 @@ Exactly four actions, each validating its inputs and reading Jira as the invokin
 Forge allows at most 10 inputs per action, so `propose-draft-hazard` takes the project from the work item instead of a separate `projectKey` input. Both work-item actions use the project and current key from Jira's answer, not the text of the key, because Jira still resolves a moved work item's old key (review fix Dec 8). `category` is needed only when there is no `libraryId`. The acting user is `context.principal.accountId` from the function's context argument, never an input. Proposals with patient-like text are refused outright (no override for agents), and `get-story-context` returns a STOP warning instead of the text when the story looks patient-identifiable.
 
 `propose-draft-hazard` goes through `guardedWrite` like any other write. No action approves, accepts, rejects, signs or deletes (Req 9.3). The agent instructions require stated uncertainty, no claim that a story is safe, hazards presented as proposals, and a stop-and-ask when story text looks patient-identifiable (Req 9.5, 9.6). Any suggested consequence and likelihood are stored as `suggestedInitial` only. The hazard has no rating until a person sets one, which `computeClinicalRisk` then computes.
+
+### Workflow validator (`src/validators/`) — Req 17
+
+`screenedBeforeDone(event)` runs inside a Jira transition. It reads the project's settings from app storage first. If the gate is off, the app is unlicensed, or settings can't be read, it allows the move, so one outage can't block every workflow. If the gate is on, it reads the target status category and the work type from Jira and the screens from app storage, then calls the pure `decideValidation`. Only moves into a Done-category status are gated. An empty in-scope list means every work type. If Jira can't be read while the gate is on, it blocks with a try-again message. It never writes.
+
+**The one deliberate `asApp()` read.** A validator runs inside a transition, not a user's request, so `src/integrations/jiraApp.ts` uses the app's access. It reads three metadata fields (project, work type, status category) and no work item content. Everything else still reads Jira as the user.
 
 ### Frontend (`src/frontend/`)
 

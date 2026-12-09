@@ -28,10 +28,23 @@ modules:
         function: resolver
       render: native
 
+  # Requirement 17 (P1). Admins add it to the Done transition; project settings turn it on. Preview module.
+  jira:workflowValidator:
+    - key: safetycase-screened-before-done
+      name: "SafetyCase: screened before Done"
+      description: Blocks moving in-scope work to a Done status until it has a
+        clinical safety screen.
+      function: fn-validator
+      projectTypes:
+        - company-managed
+        - team-managed
+
   rovo:agent:
     - key: clinical-safety-screener
       name: Clinical Safety Screener
-      description: Screens Jira work for clinical safety impact and proposes Draft hazards for a Clinical Safety Officer to review. It never approves anything.
+      description: Screens Jira work for clinical safety impact and proposes Draft
+        hazards for a Clinical Safety Officer to review. It never approves
+        anything.
       icon: resource:assets;icons/safetycase.svg
       prompt: resource:assets;agent/prompt.md
       conversationStarters:
@@ -50,19 +63,23 @@ modules:
       name: Get story context
       function: fn-story-context
       actionVerb: GET
-      description: Returns a Jira work item's summary, description, work type and latest clinical safety screen. If the text may contain patient-identifiable information, returns a STOP warning instead.
+      description: Returns a Jira work item's summary, description, work type and
+        latest clinical safety screen. If the text may contain
+        patient-identifiable information, returns a STOP warning instead.
       inputs:
         issueKey:
           title: Work item key
           type: string
           required: false
-          description: The Jira work item key, such as WARD-12. Leave empty to use the work item the user is viewing.
+          description: The Jira work item key, such as WARD-12. Leave empty to use the
+            work item the user is viewing.
 
     - key: search-hazard-library
       name: Search hazard library
       function: fn-search-library
       actionVerb: GET
-      description: Searches the bundled library of common health IT hazards and returns ranked entries. Entries are starting points, not findings.
+      description: Searches the bundled library of common health IT hazards and
+        returns ranked entries. Entries are starting points, not findings.
       inputs:
         query:
           title: Query
@@ -73,19 +90,23 @@ modules:
           title: Category
           type: string
           required: false
-          description: One of patient-identification, clinical-data-display, orders-medication, alerts-notifications, decision-support, availability-downtime, integration-migration.
+          description: One of patient-identification, clinical-data-display,
+            orders-medication, alerts-notifications, decision-support,
+            availability-downtime, integration-migration.
 
     - key: list-project-hazards
       name: List project hazards
       function: fn-list-hazards
       actionVerb: GET
-      description: Lists hazards in a Jira project with status, category and clinical risk ratings.
+      description: Lists hazards in a Jira project with status, category and clinical
+        risk ratings.
       inputs:
         projectKey:
           title: Project key
           type: string
           required: false
-          description: The Jira project key, such as WARD. Leave empty to use the current project.
+          description: The Jira project key, such as WARD. Leave empty to use the current
+            project.
         status:
           title: Status
           type: string
@@ -96,14 +117,16 @@ modules:
       name: Propose draft hazard
       function: fn-propose-hazard
       actionVerb: CREATE
-      description: Creates a Draft hazard linked to a work item, for a Clinical Safety Officer to review. It cannot approve, rate, accept or sign.
+      description: Creates a Draft hazard linked to a work item, for a Clinical Safety
+        Officer to review. It cannot approve, rate, accept or sign.
       # Forge allows at most 10 inputs per action, so the project comes from the work item key.
       inputs:
         issueKey:
           title: Work item key
           type: string
           required: true
-          description: The work item the hazard comes from, such as WARD-12. The hazard is created in that work item's project.
+          description: The work item the hazard comes from, such as WARD-12. The hazard is
+            created in that work item's project.
         title:
           title: Title
           type: string
@@ -128,7 +151,8 @@ modules:
           title: Rationale
           type: string
           required: true
-          description: Why this hazard is plausible for this work item, including what is uncertain.
+          description: Why this hazard is plausible for this work item, including what is
+            uncertain.
         libraryId:
           title: Library entry ID
           type: string
@@ -138,17 +162,20 @@ modules:
           title: Category
           type: string
           required: false
-          description: Needed when no libraryId is given. One of the seven hazard categories.
+          description: Needed when no libraryId is given. One of the seven hazard
+            categories.
         suggestedConsequence:
           title: Suggested consequence
           type: string
           required: false
-          description: Optional suggestion only. One of Minor, Significant, Considerable, Major, Catastrophic.
+          description: Optional suggestion only. One of Minor, Significant, Considerable,
+            Major, Catastrophic.
         suggestedLikelihood:
           title: Suggested likelihood
           type: string
           required: false
-          description: Optional suggestion only. One of Very low, Low, Medium, High, Very high.
+          description: Optional suggestion only. One of Very low, Low, Medium, High, Very
+            high.
 
   function:
     - key: resolver
@@ -161,6 +188,8 @@ modules:
       handler: actions/index.listProjectHazards
     - key: fn-propose-hazard
       handler: actions/index.proposeDraftHazard
+    - key: fn-validator
+      handler: validators/index.screenedBeforeDone
 
 resources:
   - key: hazard-log
@@ -180,119 +209,190 @@ permissions:
     - storage:app
 
 app:
-  # Placeholder. `forge register` replaces it with this app's real ID.
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/21856271-d079-444d-b6be-804d0aaaebbc
   runtime:
     name: nodejs24.x
     architecture: arm64
     memoryMB: 256
   licensing:
-    # Requirement 14.1: set to true before the Marketplace submission.
     enabled: false
   storage:
     entities:
       - name: hazard
         attributes:
-          id: { type: string }
-          projectKey: { type: string }
-          reference: { type: string }
-          title: { type: string }
-          cause: { type: string }
-          effect: { type: string }
-          harm: { type: string }
-          category: { type: string }
-          owner: { type: string }
-          status: { type: string }
-          source: { type: string }
-          closedReason: { type: string }
-          issueKeys: { type: any }
-          controls: { type: any }
-          initial: { type: any }
-          residual: { type: any }
-          suggestedInitial: { type: any }
-          rationale: { type: string }
-          libraryId: { type: string }
-          createdBy: { type: string }
-          createdAt: { type: string }
-          updatedAt: { type: string }
-          approvedBy: { type: string }
-          approvedAt: { type: string }
-          rev: { type: integer }
+          id:
+            type: string
+          projectKey:
+            type: string
+          reference:
+            type: string
+          title:
+            type: string
+          cause:
+            type: string
+          effect:
+            type: string
+          harm:
+            type: string
+          category:
+            type: string
+          owner:
+            type: string
+          status:
+            type: string
+          source:
+            type: string
+          closedReason:
+            type: string
+          issueKeys:
+            type: any
+          controls:
+            type: any
+          initial:
+            type: any
+          residual:
+            type: any
+          suggestedInitial:
+            type: any
+          rationale:
+            type: string
+          libraryId:
+            type: string
+          createdBy:
+            type: string
+          createdAt:
+            type: string
+          updatedAt:
+            type: string
+          approvedBy:
+            type: string
+          approvedAt:
+            type: string
+          rev:
+            type: integer
         indexes:
           - name: by-project
-            partition: [projectKey]
-            range: [reference]
+            partition:
+              - projectKey
+            range:
+              - reference
           - name: by-project-status
-            partition: [projectKey]
-            range: [status]
-
+            partition:
+              - projectKey
+            range:
+              - status
       - name: screening
         attributes:
-          id: { type: string }
-          projectKey: { type: string }
-          issueKey: { type: string }
-          answers: { type: any }
-          outcome: { type: string }
-          rationale: { type: string }
-          screener: { type: string }
-          createdAt: { type: string }
-          hazardIds: { type: any }
-          rev: { type: integer }
+          id:
+            type: string
+          projectKey:
+            type: string
+          issueKey:
+            type: string
+          answers:
+            type: any
+          outcome:
+            type: string
+          rationale:
+            type: string
+          screener:
+            type: string
+          createdAt:
+            type: string
+          hazardIds:
+            type: any
+          rev:
+            type: integer
         indexes:
           - name: by-issue
-            partition: [issueKey]
-            range: [createdAt]
-
+            partition:
+              - issueKey
+            range:
+              - createdAt
       - name: safety-case
         attributes:
-          id: { type: string }
-          projectKey: { type: string }
-          version: { type: integer }
-          generatedAt: { type: string }
-          generatedBy: { type: string }
-          status: { type: string }
-          chunkCount: { type: integer }
-          hazardCount: { type: integer }
-          openHighRiskCount: { type: integer }
-          signedBy: { type: string }
-          signedAt: { type: string }
-          confluencePageId: { type: string }
-          rev: { type: integer }
+          id:
+            type: string
+          projectKey:
+            type: string
+          version:
+            type: integer
+          generatedAt:
+            type: string
+          generatedBy:
+            type: string
+          status:
+            type: string
+          chunkCount:
+            type: integer
+          hazardCount:
+            type: integer
+          openHighRiskCount:
+            type: integer
+          signedBy:
+            type: string
+          signedAt:
+            type: string
+          confluencePageId:
+            type: string
+          rev:
+            type: integer
         indexes:
           - name: by-project
-            partition: [projectKey]
-            range: [version]
-
+            partition:
+              - projectKey
+            range:
+              - version
       - name: audit-event
         attributes:
-          id: { type: string }
-          projectKey: { type: string }
-          entityType: { type: string }
-          entityId: { type: string }
-          action: { type: string }
-          actor: { type: string }
-          timestamp: { type: string }
-          diff: { type: any }
+          id:
+            type: string
+          projectKey:
+            type: string
+          entityType:
+            type: string
+          entityId:
+            type: string
+          action:
+            type: string
+          actor:
+            type: string
+          timestamp:
+            type: string
+          diff:
+            type: any
         indexes:
           - name: by-entity
-            partition: [entityId]
-            range: [timestamp]
+            partition:
+              - entityId
+            range:
+              - timestamp
           - name: by-project
-            partition: [projectKey]
-            range: [timestamp]
-
+            partition:
+              - projectKey
+            range:
+              - timestamp
       - name: settings
         attributes:
-          projectKey: { type: string }
-          csoAccountIds: { type: any }
-          inScopeWorkTypes: { type: any }
-          customMatrix: { type: any }
-          validatorEnabled: { type: boolean }
-          phiWarningsEnabled: { type: boolean }
-          sampleLoadedAt: { type: string }
-          rev: { type: integer }
-
+          projectKey:
+            type: string
+          csoAccountIds:
+            type: any
+          inScopeWorkTypes:
+            type: any
+          customMatrix:
+            type: any
+          validatorEnabled:
+            type: boolean
+          phiWarningsEnabled:
+            type: boolean
+          sampleLoadedAt:
+            type: string
+          rev:
+            type: integer
       - name: hazard-counter
         attributes:
-          projectKey: { type: string }
-          next: { type: integer }
+          projectKey:
+            type: string
+          next:
+            type: integer

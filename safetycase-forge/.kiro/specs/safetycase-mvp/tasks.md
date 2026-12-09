@@ -1,6 +1,6 @@
 # Implementation Plan
 
-Status as of the Dec 8 build sprint. `[x]` means built and covered by `npm run ci` (106 tests passing). Nothing here has run on a real Atlassian site yet: every `[x]` still needs the dev-site checks in section 9.
+Status as of the Dec 8 build sprint. `[x]` means built and covered by `npm run ci` (117 tests passing). Nothing here has run on a real Atlassian site yet: every `[x]` still needs the dev-site checks in section 9.
 
 Owner tags: **[Kiro]** code, **[Codex]** review and tests written from requirements, **[Founder]** clinical content, accounts and anything irreversible.
 
@@ -41,6 +41,9 @@ Owner tags: **[Kiro]** code, **[Codex]** review and tests written from requireme
 - [x] 5.1 Hazard Log: banner, onboarding, two clickable heat grids, filters, table, new-hazard form, detail with lifecycle buttons, controls and history, safety case tab. _Req 3, 8.3, 10, 12.1_
 - [x] 5.2 Clinical safety screen panel: 7 questions, rationale, PHI confirm, suggestions, create Draft, re-screen, linked hazards. _Req 4, 12.1_
 - [x] 5.3 Settings page: CSOs, in-scope work types, PHI warnings, matrix view and CSO-only custom matrix. _Req 13, 2.5_
+- [x] 5.6 "Not yet rated" count under each heat grid, clickable to filter, and in the report, so new unrated Drafts are never invisible. _Req 3.4–3.5_
+- [x] 5.7 Safety case report shows people's names, not account IDs, and adds a signature record once signed. _Req 10_
+- [x] 5.8 Agent card for the Clinical Safety Screener in the README. _Req 9_
 - [ ] 5.4 Show consequence and likelihood definitions copied from the published standard next to the rating pickers. **[Founder]** supplies wording, **[Kiro]** adds it. _Req 2.6_
 - [ ] 5.5 Replace the `RISK_LABELS` wording in `src/domain/riskMatrix.ts` with the standard's acceptability wording. **[Founder]** _Req 2.6_
 
@@ -76,6 +79,6 @@ Owner tags: **[Kiro]** code, **[Codex]** review and tests written from requireme
 
 ## 10. P1 (only after section 9 passes)
 
-- [ ] 10.1 Workflow validator blocking Done for unscreened in-scope work. _Req 17_
+- [x] 10.1 Workflow validator "SafetyCase: screened before Done" (built Dec 8, moved up because Atlassian said judges favour gates inside existing workflows). Settings toggle, Done-category only, empty in-scope list means all types. Needs a dev-site check in the new workflow editor. _Req 17_
 - [ ] 10.2 Publish to Confluence with Markdown fallback. _Req 16_
 - [ ] 10.3 MCP exposure. _Req 18_
