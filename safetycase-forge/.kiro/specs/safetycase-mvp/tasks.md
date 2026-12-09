@@ -1,6 +1,6 @@
 # Implementation Plan
 
-Status as of the Dec 8 build sprint. `[x]` means built and covered by `npm run ci` (97 tests passing). Nothing here has run on a real Atlassian site yet: every `[x]` still needs the dev-site checks in section 9.
+Status as of the Dec 8 build sprint. `[x]` means built and covered by `npm run ci` (106 tests passing). Nothing here has run on a real Atlassian site yet: every `[x]` still needs the dev-site checks in section 9.
 
 Owner tags: **[Kiro]** code, **[Codex]** review and tests written from requirements, **[Founder]** clinical content, accounts and anything irreversible.
 
@@ -17,6 +17,8 @@ Owner tags: **[Kiro]** code, **[Codex]** review and tests written from requireme
 - [x] 2.1 `Db` port, Forge KVS implementation, in-memory fake for tests. _Req 1.6, 15.6_
 - [x] 2.2 `loadActor`, `authorize` with audited denials, `guardedWrite` writing entity and audit in one transaction, write only on change. _Req 7.4–7.5, 8.1–8.2, 15.4, 15.7_
 - [x] 2.3 Atomic HAZ numbering with a conditional counter and retries, plus a real concurrency test. _Req 1.1_
+- [x] 2.5 Review fixes (Codex, Dec 8): counter created only after authorization (P0), conditional writes on `rev` so stale writes can't undo approvals (P0), confirmed PHI matches replaced with `[removed]` before storage and audit (P1). _Req 7.4, 12.3, 15.4_
+- [x] 2.6 Remaining Dec 8 review P1s: agent actions use the moved work item's current project and key; blank optional text is never stored as an empty string; production without an active licence is read-only. _Req 9.7, 14.3, 15.6_
 - [ ] 2.4 [VERIFY] On the dev site, confirm the error code Forge returns when a transaction condition fails, and tighten `isConditionFailure` in `src/storage/kvsDb.ts` to it. **[Kiro]**
 
 ## 3. Services and resolvers

@@ -16,13 +16,17 @@ export type EntityName = (typeof ENTITY)[keyof typeof ENTITY];
 /** Plain key-value records (not custom entities), used for safety case snapshot chunks. */
 export const RAW = 'raw' as const;
 
-export type Put =
+export type Put = (
   | { entity: typeof ENTITY.hazard; key: string; value: Hazard }
   | { entity: typeof ENTITY.screening; key: string; value: Screening }
   | { entity: typeof ENTITY.safetyCase; key: string; value: SafetyCaseRecord }
   | { entity: typeof ENTITY.audit; key: string; value: AuditEvent }
   | { entity: typeof ENTITY.settings; key: string; value: Settings }
-  | { entity: typeof RAW; key: string; value: string };
+  | { entity: typeof RAW; key: string; value: string }
+) & {
+  /** When set, the write only succeeds if the stored record's `rev` still equals this value. */
+  expectRev?: number;
+};
 
 export interface CounterClaim {
   projectKey: string;
@@ -56,11 +60,15 @@ export interface Db {
   listSafetyCases(projectKey: string): Promise<SafetyCaseRecord[]>;
   getRaw(key: string): Promise<string | undefined>;
   listAudit(entityId: string): Promise<AuditEvent[]>;
-  /** Current counter value for HAZ references (0 if none yet). */
+  /** Current counter value for HAZ references (0 if none yet). Read only: never writes. */
   readCounter(projectKey: string): Promise<number>;
-  /** Writes everything atomically. Throws ConflictError if the counter claim no longer holds. */
+  /** Creates the project's counter at 0 if it doesn't exist. Called only by guardedWrite, after authorization. */
+  ensureCounter(projectKey: string): Promise<void>;
+  /** Writes everything atomically. Throws ConflictError if the counter claim or any expectRev no longer holds. */
   commit(tx: Tx): Promise<void>;
 }
+
+export const isConditional = (tx: Tx) => Boolean(tx.counter) || tx.puts.some((p) => p.expectRev !== undefined);
 
 export function assertTxSize(tx: Tx): void {
   const ops = tx.puts.length + (tx.counter ? 1 : 0);

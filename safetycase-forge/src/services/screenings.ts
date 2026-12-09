@@ -43,8 +43,7 @@ export async function submitScreening(
 ): Promise<{ screening: Screening; suggestions: Match[] }> {
   const issueKey = assertIssueKey(rawIssueKey, actor.projectKey);
   const answers = normalizeAnswers(rawAnswers);
-  const rationale = optionalText(rawRationale, 'Rationale') ?? '';
-  phiCheck(actor.settings, { rationale }, acknowledgePhi);
+  const { rationale } = phiCheck(actor.settings, { rationale: optionalText(rawRationale, 'Rationale') ?? '' }, acknowledgePhi);
   const ctx = await story(deps, issueKey); // proves the user can see the work item
 
   const screening: Screening = {
@@ -53,7 +52,7 @@ export async function submitScreening(
     issueKey,
     answers,
     outcome: screeningOutcome(answers),
-    rationale,
+    ...(rationale ? { rationale } : {}), // blank stays absent: Forge rejects empty string attributes
     screener: actor.accountId,
     createdAt: deps.now(),
     hazardIds: [],
@@ -75,11 +74,8 @@ export async function createHazardFromLibrary(
   const issueKey = assertIssueKey(rawIssueKey, actor.projectKey);
   const entry = deps.library.find((e) => e.id === rawLibraryId);
   if (!entry) throw invalid('Unknown hazard library entry.');
-  let screening: Screening | undefined;
-  if (rawScreeningId !== undefined) {
-    screening = (await deps.db.listScreenings(issueKey)).find((s) => s.id === rawScreeningId);
-    if (!screening) throw notFound('That screen');
-  }
+  const readScreening = async () => (await deps.db.listScreenings(issueKey)).find((s) => s.id === rawScreeningId);
+  if (rawScreeningId !== undefined && !(await readScreening())) throw notFound('That screen');
   const [hazard] = await createHazards(
     deps,
     actor,
@@ -96,21 +92,23 @@ export async function createHazardFromLibrary(
     ],
     'library',
     {
-      alsoChange: (created) =>
-        screening
-          ? [
-              {
-                put: {
-                  entity: ENTITY.screening,
-                  key: screening.id,
-                  value: { ...screening, hazardIds: [...screening.hazardIds, ...created.map((h) => h.id)] },
-                },
-                before: screening,
-                entityType: 'screening',
-                action: 'link-hazard',
-              },
-            ]
-          : [],
+      // Re-read on every attempt, so a retry never writes from a stale copy of the screen.
+      alsoChange: async (created) => {
+        const screening = rawScreeningId === undefined ? undefined : await readScreening();
+        if (!screening) return [];
+        return [
+          {
+            put: {
+              entity: ENTITY.screening,
+              key: screening.id,
+              value: { ...screening, hazardIds: [...screening.hazardIds, ...created.map((h) => h.id)] },
+            },
+            before: screening,
+            entityType: 'screening',
+            action: 'link-hazard',
+          },
+        ];
+      },
     },
   );
   return hazard;

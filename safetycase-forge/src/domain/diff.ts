@@ -5,7 +5,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 export function fieldDiff(
   before: Record<string, unknown> | undefined,
   after: Record<string, unknown>,
-  ignore: readonly string[] = ['updatedAt'],
+  ignore: readonly string[] = ['updatedAt', 'rev'],
 ): Record<string, { before: unknown; after: unknown }> {
   const out: Record<string, { before: unknown; after: unknown }> = {};
   const keys = new Set([...Object.keys(before ?? {}), ...Object.keys(after)]);

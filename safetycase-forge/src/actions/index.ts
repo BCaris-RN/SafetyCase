@@ -43,10 +43,12 @@ const issueFrom = (p: Inputs) => p.issueKey ?? p.context?.jira?.issueKey;
 /** GET. Story summary, description and work type, plus the latest screen. Flags possible PHI so the agent stops. */
 export function getStoryContext(payload: Inputs, context: ActionContext) {
   return guarded(async (deps) => {
-    const issueKey = assertIssueKey(issueFrom(payload));
-    const actor = await loadActor(deps, userOf(context), issueKey.split('-')[0]);
-    const story = await deps.jira.getIssue(issueKey); // as the user: they only see what Jira lets them see
-    if (!story) throw invalid(`Work item ${issueKey} was not found, or you can't see it.`);
+    const requested = assertIssueKey(issueFrom(payload));
+    const story = await deps.jira.getIssue(requested); // as the user: they only see what Jira lets them see
+    if (!story) throw invalid(`Work item ${requested} was not found, or you can't see it.`);
+    // Jira still resolves a moved work item's old key, so the project and key come from Jira's answer.
+    const issueKey = assertIssueKey(story.key, story.projectKey);
+    const actor = await loadActor(deps, userOf(context), story.projectKey);
     const phi = detectPhiPatterns(`${story.summary}\n${story.description}`);
     if (phi.length) {
       return {
@@ -110,12 +112,15 @@ export function listProjectHazards(payload: Inputs, context: ActionContext) {
 /** CREATE. A Draft hazard, source "agent", with the agent's rationale. Never sets a rating: only a suggestion. */
 export function proposeDraftHazard(payload: Inputs, context: ActionContext) {
   return guarded(async (deps) => {
-    // Forge allows at most 10 inputs per action, so the project comes from the work item key.
-    const issueKey = assertIssueKey(issueFrom(payload));
-    const projectKey = assertProjectKey(issueKey.slice(0, issueKey.lastIndexOf('-')));
+    // Forge allows at most 10 inputs per action, so the project comes from the work item. Jira still resolves a
+    // moved work item's old key, so the project and current key come from Jira's answer, not from the key's text.
+    const requested = assertIssueKey(issueFrom(payload));
+    const story = await deps.jira.getIssue(requested);
+    if (!story) throw invalid(`Work item ${requested} was not found, or you can't see it.`);
+    const projectKey = assertProjectKey(story.projectKey);
+    const issueKey = assertIssueKey(story.key, projectKey);
     if (payload.projectKey !== undefined && payload.projectKey !== projectKey) throw invalid(`${issueKey} is not in project ${String(payload.projectKey)}.`);
     const actor = await loadActor(deps, userOf(context), projectKey);
-    if (!(await deps.jira.getIssue(issueKey))) throw invalid(`Work item ${issueKey} was not found, or you can't see it.`);
 
     const entry = payload.libraryId ? deps.library.find((e) => e.id === payload.libraryId) : undefined;
     if (payload.libraryId && !entry) throw invalid(`Unknown libraryId ${String(payload.libraryId)}.`);

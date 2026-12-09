@@ -79,7 +79,24 @@ describe('createHazard', () => {
       expect((e as AppError).message).not.toContain('5919');
     }
     expect(w.db.commits).toHaveLength(0);
-    expect((await createHazard(w.deps, actor, text, true)).reference).toBe('HAZ-001');
+    const saved = await createHazard(w.deps, actor, text, true);
+    expect(saved.reference).toBe('HAZ-001');
+    // The matched value is replaced before storage, so neither the hazard nor its audit event holds it.
+    expect((await w.db.getHazard(saved.id))!.cause).toBe('Seen with NHS number [removed]');
+    expect(JSON.stringify(w.db.all('hazard'))).not.toContain('5919');
+    expect(JSON.stringify(w.db.audit())).not.toContain('5919');
+  });
+
+  it('creates the reference counter only after the licence and role checks pass', async () => {
+    const w = await seededWorld();
+    w.licence = { licensed: false, environment: 'PRODUCTION' };
+    expect(await code(createHazard(w.deps, await w.as(DEV), validHazard))).toBe('UNLICENSED');
+    w.licence = { licensed: true, environment: 'DEVELOPMENT' };
+    expect(await code(createHazards(w.deps, await w.as(DEV), [{ ...validHazard, category: 'clinical-data-display' }], 'manual', { requirement: 'cso' }))).toBe('FORBIDDEN');
+    expect(w.db.counters.has('WARD')).toBe(false);
+    expect(w.db.all('hazard')).toHaveLength(0);
+    await createHazard(w.deps, await w.as(DEV), validHazard);
+    expect(w.db.counters.get('WARD')).toBe(1);
   });
 
   it('refuses writes when the site is unlicensed in production, but reads still work', async () => {
@@ -134,6 +151,29 @@ describe('approval and editing rules', () => {
     expect(await code(updateHazard(w.deps, await w.as(DEV), h.id, { residual: { consequence: 'Major', likelihood: 'Low' } }))).toBe('FORBIDDEN');
     const edited = await updateHazard(w.deps, await w.as(CSO), h.id, { residual: { consequence: 'Major', likelihood: 'Low' } });
     expect(edited.residual).toEqual({ consequence: 'Major', likelihood: 'Low', rating: 3 });
+  });
+
+  it("a write computed from a stale read can't undo a CSO's approval", async () => {
+    const w = await seededWorld();
+    const draft = await createHazard(w.deps, await w.as(DEV), rated);
+    const stale = (await w.db.getHazard(draft.id))!;
+    await transitionHazard(w.deps, await w.as(CSO), draft.id, 'Open');
+    // The contributor's edit was read before the approval landed.
+    const realGet = w.db.getHazard.bind(w.db);
+    w.db.getHazard = async () => stale;
+    expect(await code(updateHazard(w.deps, await w.as(DEV), draft.id, { title: 'Edited from a stale copy' }))).toBe('CONFLICT');
+    w.db.getHazard = realGet;
+    expect(await w.db.getHazard(draft.id)).toMatchObject({ status: 'Open', approvedBy: CSO, title: rated.title });
+  });
+
+  it('increments the revision on every write', async () => {
+    const w = await seededWorld();
+    const h = await createHazard(w.deps, await w.as(DEV), validHazard);
+    expect((await w.db.getHazard(h.id))!.rev).toBe(1);
+    await updateHazard(w.deps, await w.as(DEV), h.id, { title: 'Renamed' });
+    expect((await w.db.getHazard(h.id))!.rev).toBe(2);
+    const last = w.db.commits.at(-1)!;
+    expect(last.puts[0].expectRev).toBe(1);
   });
 
   it('writes only on change', async () => {

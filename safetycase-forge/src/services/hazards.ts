@@ -77,7 +77,7 @@ export async function createHazards(
   actor: Actor,
   inputs: HazardDraftInput[],
   source: HazardSource,
-  options: { requirement?: Requirement; op?: string; alsoChange?: (created: Hazard[]) => Change[] } = {},
+  options: { requirement?: Requirement; op?: string; alsoChange?: (created: Hazard[]) => Change[] | Promise<Change[]> } = {},
 ): Promise<Hazard[]> {
   if (!inputs.length) return [];
   if (inputs.length > 10) throw invalid('Create at most 10 hazards at a time.');
@@ -117,7 +117,7 @@ export async function createHazards(
       entityType: 'hazard',
       action: options.op ?? `create:${source}`,
     }));
-    changes.push(...(options.alsoChange?.(created) ?? []));
+    changes.push(...((await options.alsoChange?.(created)) ?? []));
     try {
       await guardedWrite(deps, actor, options.requirement ?? 'contributor', options.op ?? 'create-hazard', changes, {
         counter: { projectKey: actor.projectKey, expected: current, next: current + inputs.length },
@@ -133,9 +133,10 @@ export async function createHazards(
 }
 
 export async function createHazard(deps: Deps, actor: Actor, raw: unknown, acknowledgePhi = false): Promise<Hazard> {
-  const input = parseDraftInput(raw);
-  phiCheck(actor.settings, { title: input.title, cause: input.cause, effect: input.effect, harm: input.harm, rationale: input.rationale }, acknowledgePhi);
-  const [h] = await createHazards(deps, actor, [{ ...input, seedStatus: undefined }], 'manual');
+  const parsed = parseDraftInput(raw);
+  const text = phiCheck(actor.settings, { title: parsed.title, cause: parsed.cause, effect: parsed.effect, harm: parsed.harm, rationale: parsed.rationale }, acknowledgePhi);
+  const input: HazardDraftInput = { ...parsed, ...text, seedStatus: undefined };
+  const [h] = await createHazards(deps, actor, [input], 'manual');
   return h;
 }
 
@@ -173,7 +174,7 @@ export async function updateHazard(deps: Deps, actor: Actor, id: unknown, rawPat
 
   const missing = missingFields(next);
   if (missing.length) throw invalid(`Fill in: ${missing.join(', ')}.`, { missing });
-  phiCheck(actor.settings, { title: next.title, cause: next.cause, effect: next.effect, harm: next.harm, rationale: next.rationale }, acknowledgePhi);
+  Object.assign(next, phiCheck(actor.settings, { title: next.title, cause: next.cause, effect: next.effect, harm: next.harm, rationale: next.rationale }, acknowledgePhi));
 
   next.updatedAt = deps.now();
   await guardedWrite(deps, actor, requirement, 'edit-hazard', [

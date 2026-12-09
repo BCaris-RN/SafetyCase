@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fieldDiff, hasChanges } from '../../src/domain/diff';
 import { heatGrid } from '../../src/domain/heatGrid';
 import { matchLibrary } from '../../src/domain/libraryMatcher';
-import { detectPhiInFields, detectPhiPatterns } from '../../src/domain/phiDetector';
+import { detectPhiInFields, detectPhiPatterns, redactPhi } from '../../src/domain/phiDetector';
 import { buildSafetyCaseMarkdown, openHighRisk } from '../../src/domain/report';
 import { emptyAnswers, normalizeAnswers, screeningOutcome, yesCategories } from '../../src/domain/screening';
 import { hazard, library } from '../fixtures';
@@ -32,6 +32,12 @@ describe('detectPhiPatterns', () => {
     expect(detectPhiPatterns('Result shown without its time; sprint 12 release on 2026-12-20')).toEqual([]);
     expect(detectPhiInFields({ title: 'Stale potassium value', count: 3 })).toEqual({});
   });
+  it('redacts every match and leaves other text alone', () => {
+    expect(redactPhi('MRN: AB12345 and NHS 943 476 5919, then 943 476 5918')).toBe('[removed] and NHS [removed], then [removed]');
+    expect(redactPhi('Stale potassium value')).toBe('Stale potassium value');
+    expect(detectPhiPatterns(redactPhi('email a.b@example.com'))).toEqual([]);
+  });
+
   it('reports per field', () => {
     expect(detectPhiInFields({ cause: 'email me at a.b@example.com' })).toEqual({ cause: ['email'] });
   });

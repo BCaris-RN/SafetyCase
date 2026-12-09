@@ -22,6 +22,15 @@ export function detectPhiPatterns(text: string): PhiKind[] {
   return [...found];
 }
 
+export const REDACTED = '[removed]';
+
+/** Replaces every match with "[removed]". Used when a user saves after a warning, so the value is never stored. */
+export function redactPhi(text: string): string {
+  let out = text;
+  for (const [, re] of PATTERNS) out = out.replace(new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`), REDACTED);
+  return out;
+}
+
 export function detectPhiInFields(fields: Record<string, unknown>): Record<string, PhiKind[]> {
   const out: Record<string, PhiKind[]> = {};
   for (const [name, value] of Object.entries(fields)) {

@@ -45,6 +45,18 @@ describe('Rovo actions', () => {
     expect(h.createdBy).toBe(DEV);
   });
 
+  it("uses the moved work item's current project and key, not the old key's project", async () => {
+    // OLD-3 was moved to WARD and became WARD-9; Jira still resolves the old key.
+    w.jira.issues.set('OLD-3', { key: 'WARD-9', projectKey: 'WARD', summary: 'Moved story', description: '', issueType: 'Story' });
+    const r = (await actions.proposeDraftHazard({ ...proposal, issueKey: 'OLD-3' }, { accountId: DEV })) as { created: string };
+    expect(r.created).toBe('HAZ-001');
+    expect(await listHazards(w.deps, await w.as(DEV, 'OLD'))).toEqual([]);
+    const [h] = await listHazards(w.deps, await w.as(DEV));
+    expect(h).toMatchObject({ projectKey: 'WARD', issueKeys: ['WARD-9'] });
+    const ctx = (await actions.getStoryContext({ issueKey: 'OLD-3' }, { accountId: DEV })) as Record<string, unknown>;
+    expect(ctx).toMatchObject({ issueKey: 'WARD-9', projectKey: 'WARD' });
+  });
+
   it('ignores any status in the inputs: proposals are always Draft', async () => {
     await actions.proposeDraftHazard({ ...proposal, status: 'Accepted' }, { accountId: DEV });
     const [h] = await listHazards(w.deps, await w.as(DEV));

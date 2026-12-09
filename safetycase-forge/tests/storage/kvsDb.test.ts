@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ForgeKvsAPIError } from '@forge/kvs';
-import { isConditionFailure } from '../../src/storage/kvsDb';
+import { clean, isConditionFailure } from '../../src/storage/kvsDb';
 import { assertTxSize, chunkKey, splitChunks } from '../../src/storage/db';
 
 const apiError = (code: string, status: number) =>
@@ -12,6 +12,10 @@ describe('storage helpers', () => {
     expect(isConditionFailure(apiError('SOMETHING', 409))).toBe(true);
     expect(isConditionFailure(apiError('INVALID_ENTITY_VALUE', 400))).toBe(false);
     expect(isConditionFailure(new Error('CONDITION'))).toBe(false);
+  });
+
+  it('drops blank and undefined attributes before storage', () => {
+    expect(clean({ a: '', b: 'x', c: undefined, d: [''], e: 0, f: false })).toEqual({ b: 'x', d: [''], e: 0, f: false });
   });
 
   it('refuses transactions over 25 operations', () => {

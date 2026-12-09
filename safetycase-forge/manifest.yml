@@ -217,6 +217,7 @@ app:
           updatedAt: { type: string }
           approvedBy: { type: string }
           approvedAt: { type: string }
+          rev: { type: integer }
         indexes:
           - name: by-project
             partition: [projectKey]
@@ -236,6 +237,7 @@ app:
           screener: { type: string }
           createdAt: { type: string }
           hazardIds: { type: any }
+          rev: { type: integer }
         indexes:
           - name: by-issue
             partition: [issueKey]
@@ -255,6 +257,7 @@ app:
           signedBy: { type: string }
           signedAt: { type: string }
           confluencePageId: { type: string }
+          rev: { type: integer }
         indexes:
           - name: by-project
             partition: [projectKey]
@@ -287,6 +290,7 @@ app:
           validatorEnabled: { type: boolean }
           phiWarningsEnabled: { type: boolean }
           sampleLoadedAt: { type: string }
+          rev: { type: integer }
 
       - name: hazard-counter
         attributes:

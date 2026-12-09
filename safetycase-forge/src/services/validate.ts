@@ -1,6 +1,6 @@
 // Input validation for anything that arrives from the UI or an agent. Nothing is trusted.
 
-import { detectPhiInFields } from '../domain/phiDetector';
+import { detectPhiInFields, redactPhi } from '../domain/phiDetector';
 import { isConsequence, isLikelihood, type Consequence, type Likelihood } from '../domain/riskMatrix';
 import { CATEGORIES, type Category, type Settings } from '../domain/types';
 import { assertIssueKey } from '../guards/context';
@@ -44,18 +44,23 @@ export function issueKeyList(v: unknown, field = 'Linked work items'): string[] 
 }
 
 /**
- * PHI warning (Requirement 12.3). Throws PHI_WARNING listing the field names and pattern kinds, never the values.
- * The user can confirm and save anyway; agents can't.
+ * PHI warning (Requirement 12.3). Without acknowledgement, throws PHI_WARNING listing field names and pattern kinds,
+ * never the values. With acknowledgement, returns the fields with every match replaced by "[removed]", so the matched
+ * value is never stored or written to the audit trail. Callers must save the returned values. Agents never get this path.
  */
-export function phiCheck(settings: Settings, fields: Record<string, unknown>, acknowledged: boolean): void {
-  if (!settings.phiWarningsEnabled || acknowledged) return;
+export function phiCheck<T extends Record<string, string | undefined>>(settings: Settings, fields: T, acknowledged: boolean): T {
+  if (!settings.phiWarningsEnabled) return fields;
   const found = detectPhiInFields(fields);
   const names = Object.keys(found);
-  if (names.length) {
+  if (!names.length) return fields;
+  if (!acknowledged) {
     throw new AppError(
       'PHI_WARNING',
-      `This text looks like it may contain patient-identifiable information (${names.join(', ')}). Remove it, or confirm it is not patient data.`,
+      `This text looks like it may contain patient-identifiable information (${names.join(', ')}). Remove it, or save with the matching text replaced by "[removed]".`,
       found,
     );
   }
+  const out = { ...fields };
+  for (const name of names) (out as Record<string, string | undefined>)[name] = redactPhi(String(fields[name]));
+  return out;
 }

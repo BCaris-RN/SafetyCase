@@ -2,7 +2,7 @@
 
 import { kvs, Filter, FilterConditions, ForgeKvsAPIError, Sort } from '@forge/kvs';
 import type { AuditEvent, Hazard, SafetyCaseRecord, Screening, Settings } from '../domain/types';
-import { ConflictError, ENTITY, RAW, assertTxSize, type Db, type Tx } from './db';
+import { ConflictError, ENTITY, RAW, assertTxSize, isConditional, type Db, type Tx } from './db';
 
 interface CounterValue {
   projectKey: string;
@@ -33,8 +33,15 @@ async function allPages<T>(page: (cursor?: string) => Promise<Page<T>>, maxPages
   return out;
 }
 
-/** JSON round-trip drops undefined fields, so stored values only carry attributes that are set. */
-const clean = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+/**
+ * JSON round-trip drops undefined fields, and blank strings are dropped too because Forge rejects empty string
+ * attributes. Stored values only carry attributes that are set. Required text is validated non-empty earlier.
+ */
+export const clean = <T>(v: T): T => {
+  const out = JSON.parse(JSON.stringify(v)) as Record<string, unknown>;
+  for (const [k, x] of Object.entries(out)) if (x === '') delete out[k];
+  return out as T;
+};
 
 export class KvsDb implements Db {
   getHazard(id: string) {
@@ -82,16 +89,18 @@ export class KvsDb implements Db {
   }
 
   async readCounter(projectKey: string): Promise<number> {
+    return (await kvs.entity<CounterValue>(ENTITY.counter).get(projectKey))?.next ?? 0;
+  }
+
+  async ensureCounter(projectKey: string): Promise<void> {
     const entity = kvs.entity<CounterValue>(ENTITY.counter);
-    const existing = await entity.get(projectKey);
-    if (existing) return existing.next;
+    if (await entity.get(projectKey)) return;
     try {
-      // Create the counter once; FAIL_IF_EXISTS makes concurrent first writes safe.
+      // FAIL_IF_EXISTS makes concurrent first writes safe: one creates it, the others find it there.
       await entity.set(projectKey, { projectKey, next: 0 }, { keyPolicy: 'FAIL_IF_EXISTS' });
     } catch {
       // Another invocation created it first.
     }
-    return (await entity.get(projectKey))?.next ?? 0;
   }
 
   async commit(tx: Tx): Promise<void> {
@@ -106,13 +115,18 @@ export class KvsDb implements Db {
     }
     for (const p of tx.puts) {
       if (p.entity === RAW) t.set(p.key, p.value);
-      else t.set(p.key, clean(p.value), { entityName: p.entity });
+      else if (p.expectRev !== undefined) {
+        t.set<{ rev?: number }>(p.key, clean(p.value) as { rev?: number }, {
+          entityName: p.entity,
+          conditions: new Filter<{ rev?: number }>().and('rev', FilterConditions.equalTo(p.expectRev)),
+        });
+      } else t.set(p.key, clean(p.value), { entityName: p.entity });
     }
     try {
       await t.execute();
     } catch (e) {
-      // A failed counter condition means another write claimed the reference first.
-      if (tx.counter && isConditionFailure(e)) throw new ConflictError();
+      // A failed condition means another write got there first: a claimed reference or a newer revision.
+      if (isConditional(tx) && isConditionFailure(e)) throw new ConflictError();
       if (e instanceof ForgeKvsAPIError) console.warn('SafetyCase storage error', e.code, e.responseDetails?.status); // codes only, no values
       throw e;
     }

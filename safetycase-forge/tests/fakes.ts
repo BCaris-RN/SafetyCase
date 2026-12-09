@@ -58,14 +58,25 @@ export class MemoryDb implements Db {
     if (this.interleave) await tick();
     return this.counters.get(projectKey) ?? 0;
   }
+  async ensureCounter(projectKey: string) {
+    if (!this.counters.has(projectKey)) this.counters.set(projectKey, 0);
+  }
   async commit(tx: Tx) {
     if (this.interleave) await tick();
     assertTxSize(tx);
     for (const p of tx.puts) {
       const size = Buffer.byteLength(typeof p.value === 'string' ? p.value : JSON.stringify(p.value));
       if (size > MAX_VALUE_BYTES) throw new Error(`Value for ${p.key} is ${size} bytes`);
+      // Like Forge custom entities: a blank string attribute is rejected.
+      if (p.entity !== RAW) for (const [k, v] of Object.entries(p.value)) if (v === '') throw new Error(`Blank attribute ${k} on ${p.entity}`);
     }
-    if (tx.counter && (this.counters.get(tx.counter.projectKey) ?? 0) !== tx.counter.expected) throw new ConflictError();
+    // Like Forge: a condition on a record that doesn't exist fails.
+    if (tx.counter && this.counters.get(tx.counter.projectKey) !== tx.counter.expected) throw new ConflictError();
+    for (const p of tx.puts) {
+      if (p.expectRev === undefined) continue;
+      const stored = this.table<{ rev?: number }>(p.entity).get(p.key);
+      if (!stored || stored.rev !== p.expectRev) throw new ConflictError();
+    }
     if (tx.counter) this.counters.set(tx.counter.projectKey, tx.counter.next);
     for (const p of tx.puts) this.table(p.entity).set(p.key, this.clone(p.value));
     this.commits.push(tx);

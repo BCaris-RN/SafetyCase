@@ -41,13 +41,20 @@ describe('manifest', () => {
     expect(manifest.app.runtime.name).toMatch(/^nodejs\d+\.x$/);
   });
 
+  it('gives every updatable entity a rev attribute for conditional writes', () => {
+    for (const name of ['hazard', 'screening', 'safety-case', 'settings']) {
+      const e = manifest.app.storage.entities.find((x: { name: string }) => x.name === name);
+      expect(e.attributes.rev).toEqual({ type: 'integer' });
+    }
+  });
+
   it('declares every stored hazard attribute, since custom entities reject unknown ones', () => {
     const hazard = manifest.app.storage.entities.find((e: { name: string }) => e.name === 'hazard');
     const declared = Object.keys(hazard.attributes);
     const sample = [
       'id', 'projectKey', 'reference', 'title', 'cause', 'effect', 'harm', 'category', 'owner', 'status', 'source', 'closedReason',
       'issueKeys', 'controls', 'initial', 'residual', 'suggestedInitial', 'rationale', 'libraryId', 'createdBy', 'createdAt',
-      'updatedAt', 'approvedBy', 'approvedAt',
+      'updatedAt', 'approvedBy', 'approvedAt', 'rev',
     ];
     expect(declared.sort()).toEqual(sample.sort());
   });

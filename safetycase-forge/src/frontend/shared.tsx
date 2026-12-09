@@ -186,7 +186,7 @@ export function PhiConfirm(props: { message?: string; onConfirm: () => void; onC
         <Inline space="space.100">
           <Button onClick={props.onCancel}>Edit text</Button>
           <Button appearance="warning" onClick={props.onConfirm}>
-            It is not patient data — save
+            Save with matches removed
           </Button>
         </Inline>
       </Stack>

@@ -61,6 +61,8 @@ export interface Hazard {
   updatedAt: string;
   approvedBy?: string;
   approvedAt?: string;
+  /** Write revision. Every update is conditional on it, so a stale write can't overwrite a newer one. */
+  rev?: number;
 }
 
 export type ScreeningAnswers = Record<Category, boolean>;
@@ -72,10 +74,11 @@ export interface Screening {
   issueKey: string;
   answers: ScreeningAnswers;
   outcome: ScreeningOutcome;
-  rationale: string;
+  rationale?: string;
   screener: string;
   createdAt: string;
   hazardIds: string[];
+  rev?: number;
 }
 
 export interface SafetyCaseRecord {
@@ -92,6 +95,7 @@ export interface SafetyCaseRecord {
   signedBy?: string;
   signedAt?: string;
   confluencePageId?: string;
+  rev?: number;
 }
 
 export interface AuditEvent {
@@ -113,6 +117,7 @@ export interface Settings {
   validatorEnabled: boolean;
   phiWarningsEnabled: boolean;
   sampleLoadedAt?: string;
+  rev?: number;
 }
 
 export interface LibraryEntry {

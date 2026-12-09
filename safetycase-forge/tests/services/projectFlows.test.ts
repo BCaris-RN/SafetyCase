@@ -57,6 +57,8 @@ describe('screening', () => {
   it('records the outcome, suggests library entries, and links a hazard created from one', async () => {
     const w = await seededWorld();
     const dev = await w.as(DEV);
+    const blank = await submitScreening(w.deps, dev, 'WARD-1', {}, '   ');
+    expect(blank.screening.rationale).toBeUndefined(); // blank rationale is stored as absent, not ''
     const none = await submitScreening(w.deps, dev, 'WARD-1', {}, 'Copy change only');
     expect(none.screening.outcome).toBe('No clinical impact identified');
     expect(none.suggestions).toEqual([]);
@@ -72,6 +74,25 @@ describe('screening', () => {
     // Hazard and screen update were one transaction.
     const last = w.db.commits.at(-1)!;
     expect(last.puts.map((p) => p.entity)).toEqual([ENTITY.hazard, ENTITY.audit, ENTITY.screening, ENTITY.audit]);
+  });
+
+  it('stores a confirmed screening rationale with patient-like values removed', async () => {
+    const w = await seededWorld();
+    const dev = await w.as(DEV);
+    const why = 'Bug seen for DOB 01/02/1960 on the banner';
+    expect(await code(submitScreening(w.deps, dev, 'WARD-1', {}, why))).toBe('PHI_WARNING');
+    const { screening } = await submitScreening(w.deps, dev, 'WARD-1', {}, why, true);
+    expect(screening.rationale).toBe('Bug seen for [removed] on the banner');
+    expect(JSON.stringify(w.db.audit())).not.toContain('1960');
+  });
+
+  it("a stale signature attempt fails instead of overwriting the signed record", async () => {
+    const w = await seededWorld();
+    const sc = await generateSafetyCase(w.deps, await w.as(DEV));
+    const stale = (await w.db.getSafetyCase(sc.id))!;
+    await signSafetyCase(w.deps, await w.as(CSO), sc.id);
+    w.db.getSafetyCase = async () => stale;
+    expect(await code(signSafetyCase(w.deps, await w.as(CSO), sc.id))).toBe('CONFLICT');
   });
 
   it("refuses work items from another project and ones the user can't see", async () => {

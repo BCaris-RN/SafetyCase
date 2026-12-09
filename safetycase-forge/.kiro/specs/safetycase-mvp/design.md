@@ -136,8 +136,10 @@ The state machine decides whether a transition is valid. `authorize` decides who
 - `loadActor(deps, accountId, projectKey)` validates both, loads project settings and sets `isCso` from `settings.csoAccountIds`. The project key comes from the Forge context of the calling module.
 - `authorize(deps, actor, requirement, op, entityId)` with `requirement` one of `contributor`, `cso`, `admin`. Admin is Jira's `ADMINISTER_PROJECTS` (or `ADMINISTER`) permission, checked as the user via `/rest/api/3/mypermissions` and cached for the invocation. A refusal writes an `access` audit event `denied:<op>` against the target entity, then throws `FORBIDDEN` (Req 7.5).
 - `guardedWrite(deps, actor, requirement, op, changes, { counter?, raw? })` is the only write path **[fix 4]**. In order: licence check (read-only in unlicensed production, Req 14.3), `authorize`, field-level diff per change, drop changes with no diff (Req 15.7), then ONE `Db.commit` holding every entity and its audit event, plus any counter claim and snapshot chunks. There is never a change without its audit record.
-- `requireLicensed` uses `decideLicence(environmentType, license)` **[fix 6]**: any non-production environment is licensed; in production a missing licence object means licensing is off or the app is free; an inactive licence means read-only.
+- `requireLicensed` uses `decideLicence(environmentType, license)` **[fix 6]**: any non-production environment is licensed. In production the app is read-only unless the licence is active, including when no licence object is present (Req 14.3, review fix Dec 8). So `licensing.enabled: true` must be set before any production install.
 - The audit trail has no update or delete operation anywhere (Req 8.2).
+- **Conditional writes (review fix, Dec 8).** Hazards, screens, safety cases and settings carry an integer `rev`. `guardedWrite` sets `rev = before.rev + 1` and makes the write conditional on the stored `rev` still equalling `before.rev`. A write computed from a stale read (for example a Contributor's edit that started before a CSO approved the hazard) fails with `CONFLICT` instead of undoing the newer change.
+- **Counter creation after authorization (review fix, Dec 8).** `Db.readCounter` only reads. `guardedWrite` calls `Db.ensureCounter` after the licence and role checks, so an unlicensed or unauthorized call writes nothing at all.
 
 Named requirement per operation:
 
@@ -174,7 +176,7 @@ Exactly four actions, each validating its inputs and reading Jira as the invokin
 | `list-project-hazards(projectKey?, status?)` | No |
 | `propose-draft-hazard(issueKey, title, cause, effect, harm, rationale, libraryId?, category?, suggestedConsequence?, suggestedLikelihood?)` | Draft hazard only, source `agent`, rationale stored |
 
-Forge allows at most 10 inputs per action, so `propose-draft-hazard` takes the project from the work item key instead of a separate `projectKey` input. `category` is needed only when there is no `libraryId`. The acting user is `context.principal.accountId` from the function's context argument, never an input. Proposals with patient-like text are refused outright (no override for agents), and `get-story-context` returns a STOP warning instead of the text when the story looks patient-identifiable.
+Forge allows at most 10 inputs per action, so `propose-draft-hazard` takes the project from the work item instead of a separate `projectKey` input. Both work-item actions use the project and current key from Jira's answer, not the text of the key, because Jira still resolves a moved work item's old key (review fix Dec 8). `category` is needed only when there is no `libraryId`. The acting user is `context.principal.accountId` from the function's context argument, never an input. Proposals with patient-like text are refused outright (no override for agents), and `get-story-context` returns a STOP warning instead of the text when the story looks patient-identifiable.
 
 `propose-draft-hazard` goes through `guardedWrite` like any other write. No action approves, accepts, rejects, signs or deletes (Req 9.3). The agent instructions require stated uncertainty, no claim that a story is safe, hazards presented as proposals, and a stop-and-ask when story text looks patient-identifiable (Req 9.5, 9.6). Any suggested consequence and likelihood are stored as `suggestedInitial` only. The hazard has no rating until a person sets one, which `computeClinicalRisk` then computes.
 
@@ -226,7 +228,7 @@ Indexes: `by-project` (partition `projectKey`, range `reference`) and `by-projec
 
 ### AuditEvent
 
-`id` (`<timestamp>-<uuid>`), `projectKey`, `entityType` (`hazard`, `screening`, `settings`, `safety-case`, `access`), `entityId`, `action`, `actor` (account ID), `timestamp`, `diff` (field-level, before and after). Indexes: `by-entity` and `by-project`, both ranged on `timestamp`. Append only (Req 8). PHI-flagged text is not saved unless the user confirms it is not patient data, so diffs only hold confirmed text (P1).
+`id` (`<timestamp>-<uuid>`), `projectKey`, `entityType` (`hazard`, `screening`, `settings`, `safety-case`, `access`), `entityId`, `action`, `actor` (account ID), `timestamp`, `diff` (field-level, before and after). Indexes: `by-entity` and `by-project`, both ranged on `timestamp`. Append only (Req 8). When a user saves after a PHI warning, every match is replaced with `[removed]` before the write, so neither the record nor its audit diff ever holds the matched value (Req 12.3).
 
 ### Settings
 

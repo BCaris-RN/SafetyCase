@@ -65,10 +65,11 @@ describe('decideLicence', () => {
     expect(decideLicence('DEVELOPMENT', { isActive: false }).licensed).toBe(true);
     expect(decideLicence('staging', undefined).licensed).toBe(true);
   });
-  it('in production follows the licence, and a missing licence means licensing is off', () => {
+  it('in production needs an active licence; a missing licence is read-only (Req 14.3)', () => {
     expect(decideLicence('PRODUCTION', { isActive: true }).licensed).toBe(true);
     expect(decideLicence('PRODUCTION', { active: true }).licensed).toBe(true);
     expect(decideLicence('PRODUCTION', { isActive: false }).licensed).toBe(false);
-    expect(decideLicence('PRODUCTION', undefined).licensed).toBe(true);
+    expect(decideLicence('PRODUCTION', undefined).licensed).toBe(false);
+    expect(decideLicence('production', {}).licensed).toBe(false);
   });
 });
