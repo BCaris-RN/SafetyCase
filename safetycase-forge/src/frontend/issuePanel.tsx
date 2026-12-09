@@ -68,7 +68,20 @@ function ScreenForm({ boot, onDone, onCancel }: { boot: Bootstrap; onDone: (r: {
   );
 }
 
-function Suggestions({ boot, items, screeningId, onCreated }: { boot: Bootstrap; items: Match[]; screeningId?: string; onCreated: () => void }) {
+function Suggestions({
+  boot,
+  items,
+  linked,
+  screeningId,
+  onCreated,
+}: {
+  boot: Bootstrap;
+  items: Match[];
+  /** Hazards already linked to this work item, so a suggestion that is already logged isn't offered twice. */
+  linked: Hazard[];
+  screeningId?: string;
+  onCreated: () => void;
+}) {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState<string>();
   if (!items.length) return null;
@@ -90,9 +103,16 @@ function Suggestions({ boot, items, screeningId, onCreated }: { boot: Bootstrap;
             <Text weight="bold">{m.entry.title}</Text>
             <Text size="small">{m.entry.potentialHarm}</Text>
           </Stack>
-          <Button isDisabled={!!busy || !boot.licence.licensed} onClick={() => void create(m.entry.id)}>
-            Create Draft
-          </Button>
+          {(() => {
+            const existing = linked.find((h) => h.libraryId === m.entry.id && h.status !== 'Closed');
+            return existing ? (
+              <Lozenge>{`Already logged as ${existing.reference}`}</Lozenge>
+            ) : (
+              <Button isDisabled={!!busy || !boot.licence.licensed} onClick={() => void create(m.entry.id)}>
+                Create Draft
+              </Button>
+            );
+          })()}
         </Inline>
       ))}
     </Stack>
@@ -150,7 +170,7 @@ function App() {
           </Inline>
         </Stack>
       )}
-      {!rescreen ? <Suggestions boot={b} items={suggestions} screeningId={latest?.id} onCreated={reload} /> : null}
+      {!rescreen ? <Suggestions boot={b} items={suggestions} linked={p?.hazards ?? []} screeningId={latest?.id} onCreated={reload} /> : null}
       {p?.hazards.length ? (
         <Stack space="space.100">
           <Heading size="xsmall">Hazards linked to this work item</Heading>
