@@ -236,8 +236,8 @@ export function HazardDetailModal(props: { boot: Bootstrap; hazard: Hazard; audi
         <Stack space="space.200">
           <NoPhiBanner />
           <Inline space="space.100" alignBlock="center">
-            <StatusLozenge status={hazard.status} />
-            {hazard.closedReason ? <Lozenge>{hazard.closedReason}</Lozenge> : null}
+            <StatusLozenge status={hazard.status} closedReason={hazard.closedReason} />
+            {hazard.closedReason && hazard.closedReason !== 'rejected' ? <Lozenge>{hazard.closedReason}</Lozenge> : null}
             <Lozenge appearance="default">{`source: ${hazard.source}`}</Lozenge>
             <Text size="small">Owner</Text>
             <User accountId={hazard.owner} />

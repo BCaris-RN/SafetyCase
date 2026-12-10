@@ -180,7 +180,7 @@ function App() {
             <Inline key={h.id} space="space.100" alignBlock="center">
               <Text weight="bold">{h.reference}</Text>
               <Text>{h.title}</Text>
-              <StatusLozenge status={h.status} />
+              <StatusLozenge status={h.status} closedReason={h.closedReason} />
               <RiskLozenge rating={(h.residual ?? h.initial)?.rating} />
             </Inline>
           ))}

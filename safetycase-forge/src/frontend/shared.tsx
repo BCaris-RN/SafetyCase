@@ -5,7 +5,7 @@ import { invoke } from '@forge/bridge';
 import { Box, Button, Inline, Lozenge, Pressable, SectionMessage, Stack, Text, xcss } from '@forge/react';
 import type { ClinicalRisk, Consequence, Likelihood, RiskMatrix } from '../domain/riskMatrix';
 import type { Grid } from '../domain/heatGrid';
-import type { Category, HazardStatus, Settings } from '../domain/types';
+import type { Category, ClosedReason, HazardStatus, Settings } from '../domain/types';
 
 export type Result<T> = { ok: true; data: T } | { ok: false; code: string; error: string; details?: unknown };
 
@@ -77,7 +77,13 @@ const STATUS_APPEARANCE: Record<HazardStatus, 'default' | 'inprogress' | 'moved'
   Closed: 'default',
 };
 
-export const StatusLozenge = ({ status }: { status: HazardStatus }) => <Lozenge appearance={STATUS_APPEARANCE[status]}>{status}</Lozenge>;
+/** A rejected Draft is stored as Closed with closedReason "rejected"; people should see "Rejected", not just "Closed". */
+export const StatusLozenge = ({ status, closedReason }: { status: HazardStatus; closedReason?: ClosedReason }) =>
+  status === 'Closed' && closedReason === 'rejected' ? (
+    <Lozenge appearance="removed">Rejected</Lozenge>
+  ) : (
+    <Lozenge appearance={STATUS_APPEARANCE[status]}>{status}</Lozenge>
+  );
 
 const RISK_APPEARANCE: Record<ClinicalRisk, 'success' | 'new' | 'moved' | 'removed'> = {
   1: 'success',

@@ -191,7 +191,7 @@ function HazardsTab({ boot, data, reload }: { boot: Bootstrap; data: LogData; re
               ),
             },
             { key: 'cat', content: catLabel(h.category) },
-            { key: 'status', content: <StatusLozenge status={h.status} /> },
+            { key: 'status', content: <StatusLozenge status={h.status} closedReason={h.closedReason} /> },
             { key: 'initial', content: <RiskLozenge rating={h.initial?.rating} /> },
             { key: 'residual', content: <RiskLozenge rating={h.residual?.rating} /> },
             { key: 'owner', content: <User accountId={h.owner} /> },
