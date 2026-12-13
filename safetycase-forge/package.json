@@ -1,0 +1,38 @@
+{
+  "name": "safetycase",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DCB0129 clinical safety case and hazard log for Jira, built on Atlassian Forge.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint": "eslint src tests",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "manifest:check": "node scripts/validate-manifest.mjs",
+    "forge:lint": "forge lint",
+    "ci": "npm run lint && npm run typecheck && npm test && npm run manifest:check",
+    "verify": "npm run ci && npm run forge:lint"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.0",
+    "@forge/bridge": "^7.5.0",
+    "@forge/kvs": "^2.1.4",
+    "@forge/react": "^12.6.1",
+    "@forge/resolver": "^2.0.2",
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@forge/cli": "^16.1.0",
+    "@forge/manifest": "^13.10.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^18.3.32",
+    "eslint": "^10.16.0",
+    "typescript": "~5.9",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
+  }
+}
