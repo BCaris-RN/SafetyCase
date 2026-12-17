@@ -12,7 +12,7 @@ Read your employment agreement's IP, invention-assignment and outside-work claus
 npm install -g @forge/cli
 cd G:\codegeist\safetycase-forge
 node scripts/bootstrap.mjs   # checks tools, runs npm ci, self-tests the Kiro guard
-npm run ci                   # lint, typecheck, 117 tests, offline manifest check
+npm run ci                   # lint, typecheck, 118 tests, offline manifest check
 ```
 
 ## 2. Register and deploy to your developer site (15 min)

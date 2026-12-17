@@ -13,7 +13,7 @@ export interface ValidatorInput {
 export type ValidatorResult = { result: true } | { result: false; errorMessage: string };
 
 export const SCREEN_MISSING_MESSAGE =
-  'This work item needs a clinical safety screen before it can move to Done. Open the "Clinical safety screen" panel on this work item, record a screen, then try again.';
+  'This work item needs a clinical safety screen before it can move to Done. Open the "Clinical safety screen" panel on this work item, answer the questions and click "Save screening", then try again.';
 
 export const CHECK_FAILED_MESSAGE =
   'SafetyCase could not check this work item for a clinical safety screen. Try again in a minute. If it keeps happening, ask a project admin.';

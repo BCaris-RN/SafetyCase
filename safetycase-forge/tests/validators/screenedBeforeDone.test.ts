@@ -55,6 +55,8 @@ describe('decideValidation', () => {
   it('names what is missing and where to fix it (Req 17.2)', () => {
     expect(SCREEN_MISSING_MESSAGE).toContain('clinical safety screen');
     expect(SCREEN_MISSING_MESSAGE).toContain('"Clinical safety screen" panel');
+    // The message must name the panel's real button, so people can find it.
+    expect(SCREEN_MISSING_MESSAGE).toContain('"Save screening"');
   });
 });
 

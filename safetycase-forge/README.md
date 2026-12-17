@@ -64,7 +64,7 @@ Built for DCB0129: a clinical safety screen on every Jira story, a hazard log th
 
 ```
 npm ci
-npm run ci        # lint, typecheck, 117 unit tests, offline manifest validation
+npm run ci        # lint, typecheck, 118 unit tests, offline manifest validation
 npm run verify    # the above plus forge lint (needs forge login)
 ```
 
