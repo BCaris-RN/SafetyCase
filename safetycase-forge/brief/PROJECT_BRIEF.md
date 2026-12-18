@@ -24,7 +24,7 @@ Health IT suppliers selling into NHS England must run clinical risk management u
 - Category: Apps for Specialized Industries (healthcare).
 - Judging: 5 equal criteria — Technological Implementation, Design, Potential Impact, Innovation/Idea, Presentation. A working, non-trivial app, not a hardcoded demo.
 - A submission wins at most one Grand Prize and one Bonus Prize. Claim the Rovo agents bonus and the Marketplace-published bonus; only one can be won.
-- Judges install from an installation link. Once licensing is enabled and deployed to production, production can't be installed until the Marketplace listing is approved, so **judges get the staging-environment link**.
+- Judges install from an installation link. Forge installation links come from the production environment, and an app with licensing enabled can't be shared by link, so **judges get the production link with licensing off** (revised Dec 17; the earlier staging-link plan doesn't work).
 - Video: public on YouTube, under 5 minutes, end-to-end.
 
 ## Hard constraints (never break these)

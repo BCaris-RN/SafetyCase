@@ -1,6 +1,6 @@
 # Implementation Plan
 
-Status as of Dec 17. `[x]` means built and covered by `npm run ci` (118 tests passing). Sections 8 and 9 record the date each check passed on the dev site (one-atlas-qxzy, space WARD).
+Status as of Dec 17. `[x]` means built and covered by `npm run ci` (120 tests passing). Sections 8 and 9 record the date each check passed on the dev site (one-atlas-qxzy, space WARD).
 
 Owner tags: **[Kiro]** code, **[Codex]** review and tests written from requirements, **[Founder]** clinical content, accounts and anything irreversible.
 
@@ -64,8 +64,9 @@ Owner tags: **[Kiro]** code, **[Codex]** review and tests written from requireme
 
 - [x] 8.1 `forge register`, `forge deploy -e development`, `forge install` on the dev site. Passed Dec 9.
 - [x] 8.2 `forge eligibility` reports eligible for Runs on Atlassian. Passed Dec 9. _Req 15.3_
-- [ ] 8.3 Deploy to staging from a tagged commit; judges' install link points at staging. **[Founder]** _Req 14.4_
-- [ ] 8.4 Set `licensing.enabled: true` before the Marketplace submission. **[Founder]** _Req 14.1_
+- [ ] 8.3 Deploy the tagged commit to production with licensing off; set Distribution to Sharing; the judges' installation link is that link. **[Founder]** _Req 14.4_ (revised Dec 17: installation links are production-only)
+- [ ] 8.4 After judging: set `licensing.enabled: true` and `LICENSING_ENABLED = true` together before the Marketplace submission. **[Founder]** _Req 14.1_
+- [x] 8.5 Production with licensing off runs as a free app; `tests/manifest.test.ts` fails if the code's switch and the manifest disagree. _Req 14.3_
 
 ## 9. Checks on a real site (after 8.1)
 

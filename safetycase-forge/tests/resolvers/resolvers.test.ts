@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { decideLicence } from '../../src/domain/licence';
+import { LICENSING_ENABLED, decideLicence } from '../../src/domain/licence';
 import { HANDLERS, run, setDepsFactory } from '../../src/resolvers/index';
 import { CSO, DEV, seededWorld, validHazard, type World } from '../fakes';
 
@@ -65,11 +65,18 @@ describe('decideLicence', () => {
     expect(decideLicence('DEVELOPMENT', { isActive: false }).licensed).toBe(true);
     expect(decideLicence('staging', undefined).licensed).toBe(true);
   });
-  it('in production needs an active licence; a missing licence is read-only (Req 14.3)', () => {
-    expect(decideLicence('PRODUCTION', { isActive: true }).licensed).toBe(true);
-    expect(decideLicence('PRODUCTION', { active: true }).licensed).toBe(true);
-    expect(decideLicence('PRODUCTION', { isActive: false }).licensed).toBe(false);
-    expect(decideLicence('PRODUCTION', undefined).licensed).toBe(false);
-    expect(decideLicence('production', {}).licensed).toBe(false);
+  it('with licensing on, production needs an active licence; a missing licence is read-only (Req 14.3)', () => {
+    expect(decideLicence('PRODUCTION', { isActive: true }, true).licensed).toBe(true);
+    expect(decideLicence('PRODUCTION', { active: true }, true).licensed).toBe(true);
+    expect(decideLicence('PRODUCTION', { isActive: false }, true).licensed).toBe(false);
+    expect(decideLicence('PRODUCTION', undefined, true).licensed).toBe(false);
+    expect(decideLicence('production', {}, true).licensed).toBe(false);
+  });
+  it('with licensing off, production is a free app and fully usable (Req 14.3)', () => {
+    expect(decideLicence('PRODUCTION', undefined, false)).toEqual({ licensed: true, environment: 'PRODUCTION' });
+    expect(decideLicence('PRODUCTION', { isActive: false }, false).licensed).toBe(true);
+  });
+  it('defaults to the LICENSING_ENABLED setting', () => {
+    expect(decideLicence('PRODUCTION', undefined).licensed).toBe(!LICENSING_ENABLED);
   });
 });

@@ -1,0 +1,21 @@
+Summary,Description,Issue Type,Labels
+EVAL-01 Ward Results: Add a recently viewed patients list to the home screen,Show the last 10 patients the user opened so they can jump back to one quickly. Choosing a patient opens their results.,Story,safetycase-eval
+EVAL-02 Ward Results: Show trend arrows next to lab results,Compare each result with the previous result of the same test and show an up or down arrow beside the value.,Story,safetycase-eval
+EVAL-03 Ward Results: Collapse normal results by default in the results list,"To reduce scrolling, results inside the reference range are hidden under a ""Show normal results"" link.",Story,safetycase-eval
+EVAL-04 Ward Results: Show current medications next to kidney function results,Pull the active medication list from the pharmacy system and show it beside creatinine and eGFR results.,Story,safetycase-eval
+EVAL-05 Ward Results: Let clinicians snooze critical result notifications,"Add a ""Snooze 30 minutes"" button to critical result notifications for clinicians who are busy with another patient.",Story,safetycase-eval
+EVAL-06 Ward Results: Suggest a repeat test when a potassium result is borderline,"If potassium is within 0.2 of either end of the reference range, show ""Consider repeating this test"".",Story,safetycase-eval
+EVAL-07 Ward Results: Add an AI summary of the last 48 hours of results,Use a language model to write a three-sentence summary of recent results at the top of the results screen.,Story,safetycase-eval
+EVAL-08 Ward Results: Move the results service to a new hosting region,Planned move with about 20 minutes of downtime between 02:00 and 02:20. Wards will be told in advance.,Story,safetycase-eval
+EVAL-09 Ward Results: Accept results from the new point-of-care blood gas analysers,Add a feed from the bedside analysers. Their test codes differ from the main lab's and need mapping.,Story,safetycase-eval
+EVAL-10 Ward Results: Apply the dark theme to the results screen,"Extend the dark theme from the settings screen to the results screen, including the colour used for abnormal flags.",Story,safetycase-eval
+EVAL-11 Ward Results: Update the About page with the new support email,Replace the old support email address on the About page.,Story,safetycase-eval
+EVAL-12 Ward Results: Add a keyboard shortcut to open the help panel,Pressing ? opens the help panel from any screen. The help panel content does not change.,Story,safetycase-eval
+EVAL-13 Ward Results: Rename the Logout button to Sign out,Change the button label in the top menu. No change to how signing out works.,Story,safetycase-eval
+EVAL-14 Ward Results: Upgrade the build pipeline to a newer Node.js version,Update the CI runners only. The production runtime is not changed in this story.,Story,safetycase-eval
+EVAL-15 Ward Results: Let users upload a profile photo,"Users can add a photo to their own staff profile, shown in the top menu.",Story,safetycase-eval
+EVAL-16 Ward Results: Translate the sign-in page into Welsh,Add a Welsh version of the sign-in page text. Clinical screens are out of scope.,Story,safetycase-eval
+EVAL-17 Ward Results: Count how often the settings screen is opened,"Add an internal counter for settings screen visits, stored with the app's own data.",Story,safetycase-eval
+EVAL-18 Ward Results: Show the app version number in the results screen footer,"Display the version, such as 2.4.1, in small text at the bottom of the results screen.",Story,safetycase-eval
+"EVAL-19 Ward Results: Add a ""Report a problem"" link to the results screen",The link opens the existing support form in a new tab. Nothing on the results screen moves.,Story,safetycase-eval
+EVAL-20 Ward Results: Fix spelling mistakes in the welcome tour,Correct four typos in the first-run welcome tour text.,Story,safetycase-eval

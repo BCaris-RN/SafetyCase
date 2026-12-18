@@ -32,14 +32,21 @@ Built for DCB0129: a clinical safety screen on every Jira story, a hazard log th
 
 ## Try it in 10 minutes (judges)
 
-1. Install SafetyCase from the staging link on the Devpost page into a Jira Cloud developer site.
-2. Open any software project where you are a project admin. In the project sidebar, open **Hazard Log**.
-3. Select **Load sample project**. SafetyCase creates five stories for a fictional "Ward Results" app, makes you the Clinical Safety Officer, and adds three hazards at Draft, Open and Controlled.
-4. Click a heat-grid cell to filter. Open **HAZ-001** (a Draft proposed from the library) and select **Approve**.
-5. Open one of the new stories and use the **Clinical safety screen** panel. Answer Yes to "display of clinical data" and create a Draft from a suggestion.
-6. Back on the Hazard Log, open the **Safety case** tab, select **Generate safety case**, then **View Markdown** and **Sign**.
-7. Optional: with Rovo on, open the **Clinical Safety Screener** agent and ask it to screen one of the stories.
-8. Optional Done gate: in project settings → **SafetyCase**, turn on "Block Done until in-scope work has a clinical safety screen". Then add the **SafetyCase: screened before Done** validator to the Done transition in the workflow editor. Try moving an unscreened story to Done.
+You need a Jira Cloud site where you're a site admin, with Rovo turned on for step 7. Everything below uses made-up data.
+
+1. **Install.** Open the installation link on the Devpost page and choose your site.
+2. **Open the Hazard Log.** Go to any software space where you're a space admin. Open the **Hazard Log** tab at the top of the space; if you don't see it, look under **More**.
+3. **Load the sample.** Select **Load sample project**. SafetyCase creates five stories for a fictional app called Ward Results, makes you the Clinical Safety Officer (CSO), and adds three hazards at Draft, Open and Controlled. Both heat grids fill in.
+4. **Approve a hazard.** Click a heat-grid cell to filter the list. Open **HAZ-001**, a Draft, and select **Approve**.
+5. **Screen a story.** Open the story "calculate eGFR from creatinine in the results view". In its **Clinical safety screen** panel, answer the seven questions, with Yes for calculations, and select **Save screening**. Then select **Create Draft** on one of the suggested hazards.
+6. **Make the safety case.** Back on the Hazard Log, open the **Safety case** tab. Select **Generate safety case**, then **View Markdown**, then **Sign**.
+7. **Ask the agent** (optional, needs Rovo). Select **Ask Rovo** at the top right, choose **Clinical Safety Screener**, and ask it to screen the potassium story by its key, for example "Screen WARD-1 for clinical safety". It explains what it found and asks before it proposes a Draft. Then ask it to approve a hazard: it will tell you only a CSO can.
+8. **Try the Done gate** (optional).
+   1. In the space, open **Space settings → Apps → SafetyCase**, turn on "Block Done until in-scope work has a clinical safety screen", and select **Save settings**.
+   2. Open **Space settings → Workflows → Edit workflow**. Select the transition into Done, then under **Rules** add the validator **SafetyCase: screened before Done**, and select **Update workflow**.
+   3. Try moving a story that hasn't been screened to Done. Jira blocks it and says why.
+
+Agent runs use your site's Rovo credits. Nothing leaves your site.
 
 ## Agent card: Clinical Safety Screener
 
@@ -52,7 +59,7 @@ Built for DCB0129: a clinical safety screen on every Jira story, a hazard log th
 | **Known risks** | It sees the story's text only. Not the code, not the users, not the clinical setting. It can miss a hazard or suggest one that doesn't apply. |
 | **Mitigations** | Every proposal stays a Draft until a CSO approves it. A person sets every rating. If a story looks like it holds patient data, the agent stops and asks for it to be removed. |
 | **Data** | Nothing leaves Atlassian. No Forge LLM calls. |
-| **Evaluation** | 20-story test set, 10 clinically relevant and 10 not. Result published here once it's run. |
+| **Evaluation** | 20-story test set, 10 clinically relevant and 10 not, labelled by a registered nurse before the run ([docs/EVALUATION.md](docs/EVALUATION.md)). Result published here once it's run. |
 
 ## How it's built
 
@@ -64,7 +71,7 @@ Built for DCB0129: a clinical safety screen on every Jira story, a hazard log th
 
 ```
 npm ci
-npm run ci        # lint, typecheck, 118 unit tests, offline manifest validation
+npm run ci        # lint, typecheck, 120 unit tests, offline manifest validation
 npm run verify    # the above plus forge lint (needs forge login)
 ```
 

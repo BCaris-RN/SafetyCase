@@ -12,7 +12,7 @@ Read your employment agreement's IP, invention-assignment and outside-work claus
 npm install -g @forge/cli
 cd G:\codegeist\safetycase-forge
 node scripts/bootstrap.mjs   # checks tools, runs npm ci, self-tests the Kiro guard
-npm run ci                   # lint, typecheck, 118 tests, offline manifest check
+npm run ci                   # lint, typecheck, 120 tests, offline manifest check
 ```
 
 ## 2. Register and deploy to your developer site (15 min)
@@ -43,6 +43,6 @@ The repo root is `G:\codegeist`, so the workflow has to run inside `safetycase-f
 
 ## Later
 
-- Staging deploy from a tagged commit for the judges' link, then `licensing.enabled: true` before the Marketplace submission.
+- Production deploy from a tagged commit, licensing off, for the judges' installation link (`docs/RELEASE_CHECKLIST.md`). `licensing.enabled: true` only for the Marketplace submission after judging.
 - Agent GitHub identity and required code-owner reviews (`docs/SDLC.md`).
 - The remaining proof tests (K2, K3, K5, K8–K10, G1–G6) in `docs/PROOF_TESTS.md`.
