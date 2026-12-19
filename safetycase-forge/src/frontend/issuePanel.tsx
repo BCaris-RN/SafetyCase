@@ -56,7 +56,7 @@ function ScreenForm({ boot, onDone, onCancel }: { boot: Bootstrap; onDone: (r: {
       <PhiConfirm message={phi} onCancel={() => setPhi(undefined)} onConfirm={() => void submit(true)} />
       <Inline space="space.100">
         <Button appearance="primary" isDisabled={!answered || busy || !boot.licence.licensed} onClick={() => void submit()}>
-          Record screen
+          Save screening
         </Button>
         {onCancel ? (
           <Button appearance="subtle" onClick={onCancel}>

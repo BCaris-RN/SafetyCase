@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import * as actions from '../src/actions/index';
+import { LICENSING_ENABLED } from '../src/domain/licence';
 
 const manifest = parse(readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8'));
 const modules = manifest.modules;
@@ -52,6 +53,8 @@ describe('manifest', () => {
 
     it('keeps licensing in the manifest and uses the arm64 Node runtime', () => {
     expect(manifest.app.licensing).toHaveProperty('enabled');
+    // The code's switch must match the manifest, or production would be read-only or unlocked by mistake (Req 14).
+    expect(manifest.app.licensing.enabled).toBe(LICENSING_ENABLED);
     expect(manifest.app.runtime.name).toMatch(/^nodejs\d+\.x$/);
   });
 

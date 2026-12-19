@@ -62,7 +62,7 @@ Rovo agent ──▶ actions ─────────────────
 | `rovo:agent` `clinical-safety-screener` | Agent definition and instructions | 9 |
 | `action` ×4 | `get-story-context`, `search-hazard-library`, `list-project-hazards`, `propose-draft-hazard` | 9 |
 
-The manifest declares no `permissions.external`, no remotes and no `rovo:agentConnector`. Scopes: `read:jira-work`, `write:jira-work`, `read:jira-user`, `storage:app`. Runtime `nodejs24.x` on arm64. `licensing.enabled` stays `false` until the Marketplace submission, when it becomes `true` (Req 14.1). `tests/manifest.test.ts` pins all of this.
+The manifest declares no `permissions.external`, no remotes and no `rovo:agentConnector`. Scopes: `read:jira-work`, `write:jira-work`, `read:jira-user`, `storage:app`. Runtime `nodejs24.x` on arm64. `licensing.enabled` stays `false` for Codegeist, so judges can install from the production sharing link; it becomes `true`, with `LICENSING_ENABLED` in `src/domain/licence.ts`, for the Marketplace submission after judging (Req 14.1). `tests/manifest.test.ts` pins all of this.
 
 Platform limits found while building: an action takes at most 10 inputs, and a function key is at most 23 characters. `npm run manifest:check` runs Forge's own schema validator offline, so CI doesn't need `forge login`.
 
@@ -136,8 +136,8 @@ The state machine decides whether a transition is valid. `authorize` decides who
 
 - `loadActor(deps, accountId, projectKey)` validates both, loads project settings and sets `isCso` from `settings.csoAccountIds`. The project key comes from the Forge context of the calling module.
 - `authorize(deps, actor, requirement, op, entityId)` with `requirement` one of `contributor`, `cso`, `admin`. Admin is Jira's `ADMINISTER_PROJECTS` (or `ADMINISTER`) permission, checked as the user via `/rest/api/3/mypermissions` and cached for the invocation. A refusal writes an `access` audit event `denied:<op>` against the target entity, then throws `FORBIDDEN` (Req 7.5).
-- `guardedWrite(deps, actor, requirement, op, changes, { counter?, raw? })` is the only write path **[fix 4]**. In order: licence check (read-only in unlicensed production, Req 14.3), `authorize`, field-level diff per change, drop changes with no diff (Req 15.7), then ONE `Db.commit` holding every entity and its audit event, plus any counter claim and snapshot chunks. There is never a change without its audit record.
-- `requireLicensed` uses `decideLicence(environmentType, license)` **[fix 6]**: any non-production environment is licensed. In production the app is read-only unless the licence is active, including when no licence object is present (Req 14.3, review fix Dec 8). So `licensing.enabled: true` must be set before any production install.
+- `guardedWrite(deps, actor, requirement, op, changes, { counter?, raw? })` is the only write path **[fix 4]**. In order: licence check (read-only in production when licensing is enabled and the licence isn't active, Req 14.3), `authorize`, field-level diff per change, drop changes with no diff (Req 15.7), then ONE `Db.commit` holding every entity and its audit event, plus any counter claim and snapshot chunks. There is never a change without its audit record.
+- `requireLicensed` uses `decideLicence(environmentType, license)` **[fix 6]**: any non-production environment is licensed. In production with licensing enabled, the app is read-only unless the licence is active, including when no licence object is present (Req 14.3, review fix Dec 8). With licensing off (`LICENSING_ENABLED = false`, matching the manifest) a production install is a free app and fully usable; this is how judges install (Req 14.4, revised Dec 17).
 - The audit trail has no update or delete operation anywhere (Req 8.2).
 - **Conditional writes (review fix, Dec 8).** Hazards, screens, safety cases and settings carry an integer `rev`. `guardedWrite` sets `rev = before.rev + 1` and makes the write conditional on the stored `rev` still equalling `before.rev`. A write computed from a stale read (for example a Contributor's edit that started before a CSO approved the hazard) fails with `CONFLICT` instead of undoing the newer change.
 - **Counter creation after authorization (review fix, Dec 8).** `Db.readCounter` only reads. `guardedWrite` calls `Db.ensureCounter` after the licence and role checks, so an unlicensed or unauthorized call writes nothing at all.
@@ -261,7 +261,7 @@ Indexes: `by-project` (partition `projectKey`, range `reference`) and `by-projec
 | Unknown consequence or likelihood at runtime | `computeClinicalRisk` throws `RangeError`; resolver returns a validation error | 2 |
 | Invalid custom matrix | Reject the settings save, name the failing cells | 2.5 |
 | Edit to a Signed safety case | Reject | 10.4 |
-| Production without an active licence | Read-only view with licence message, no data deleted | 14.3 |
+| Production, licensing enabled, no active licence | Read-only view with licence message, no data deleted | 14.3 |
 | Confluence unavailable (P1) | Fall back to Markdown export and explain why | 16.2 |
 | Storage value over 240 KiB | Split across chunks (snapshots); other entities are bounded by input limits (2,000 characters per text field, 50 linked items) | 15.6 |
 | Patient-like text in a save | Warn with field names and pattern kinds, never the value; save only after the user confirms. Agent proposals are refused | 12.3 |

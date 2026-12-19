@@ -191,10 +191,10 @@ Terms: "the app" = SafetyCase. "In-scope work item" = a Jira work item whose typ
 
 #### Acceptance Criteria
 
-1. THE manifest SHALL set `licensing.enabled: true` before the Marketplace submission.
+1. THE manifest SHALL set `licensing.enabled: true`, and the code's `LICENSING_ENABLED` SHALL be set to match, before the Marketplace submission. A test SHALL fail the build when the two differ.
 2. WHILE the app runs in a non-production environment THE app SHALL treat the installation as licensed.
-3. WHILE the app runs in production and `license.active` is not true THE app SHALL show a read-only view with a licence message and SHALL NOT delete data.
-4. THE judges' installation link SHALL point to the staging environment, deployed from the same tagged commit as the Marketplace build.
+3. WHILE the app runs in production with licensing enabled and `license.active` is not true THE app SHALL show a read-only view with a licence message and SHALL NOT delete data. WHILE licensing is not enabled THE app SHALL treat a production installation as licensed (a free app).
+4. THE judges' installation link SHALL be the production environment's sharing link, deployed from the tagged submission commit with licensing not enabled. (Revised Dec 17: Forge installation links come from production, and an app with licensing enabled can't be shared by link. The Marketplace listing follows judging.)
 
 ### Requirement 15 — Platform constraints (P0, non-functional)
 
