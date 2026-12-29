@@ -1,0 +1,5 @@
+# Local secrets and settings
+.env
+.env.*
+!.env.example
+**/.claude/settings.local.json
